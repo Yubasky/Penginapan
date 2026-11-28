@@ -287,4 +287,14 @@ class Hotels extends ApiBase
 
         return $this->json(['status' => 'ok', 'data' => (new HotelModel())->daftarKecamatan()]);
     }
+
+    /** OPTIONS /api/v1/* — menangani preflight CORS dari browser. */
+    public function options(): ResponseInterface
+    {
+        return $this->response
+            ->setHeader('Access-Control-Allow-Origin', '*')
+            ->setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept, X-API-Key, ngrok-skip-browser-warning')
+            ->setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
+            ->setStatusCode(200);
+    }
 }
