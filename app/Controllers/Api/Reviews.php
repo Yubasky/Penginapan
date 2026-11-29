@@ -16,7 +16,7 @@ class Reviews extends ApiBase
             'hotel_id'   => (int) $r['hotel_id'],
             'hotel'      => $r['hotel'] ?? null,
             'user_id'    => (int) $r['user_id'],
-            'penulis'    => $r['penulis'] ?? 'Pengunjung',
+            'penulis'    => $r['penulis'] ?? (! empty($r['penulis_eksternal']) ? (string) $r['penulis_eksternal'] : 'Pengunjung'),
             'rating'     => (int) $r['rating'],
             'judul'      => $r['judul'],
             'isi'        => $r['isi'],
@@ -38,13 +38,13 @@ class Reviews extends ApiBase
         $m       = new ReviewModel();
 
         if ($hotelId > 0) {
-            $rows = $m->select('reviews.id, reviews.hotel_id, reviews.user_id, reviews.rating, reviews.judul, reviews.isi, reviews.created_at, reviews.updated_at, users.nama AS penulis')
+            $rows = $m->select("reviews.id, reviews.hotel_id, reviews.user_id, reviews.rating, reviews.judul, reviews.isi, reviews.created_at, reviews.updated_at, COALESCE(NULLIF(reviews.penulis_eksternal, ''), users.nama) AS penulis", false)
                 ->join('users', 'users.id = reviews.user_id')
                 ->where('reviews.hotel_id', $hotelId)
                 ->orderBy('reviews.created_at', 'DESC')
                 ->findAll(50);
         } else {
-            $rows = $m->select('reviews.id, reviews.hotel_id, hotels.nama AS hotel, reviews.user_id, reviews.rating, reviews.judul, reviews.isi, reviews.created_at, reviews.updated_at, users.nama AS penulis')
+            $rows = $m->select("reviews.id, reviews.hotel_id, hotels.nama AS hotel, reviews.user_id, reviews.rating, reviews.judul, reviews.isi, reviews.created_at, reviews.updated_at, COALESCE(NULLIF(reviews.penulis_eksternal, ''), users.nama) AS penulis", false)
                 ->join('hotels', 'hotels.id = reviews.hotel_id')
                 ->join('users', 'users.id = reviews.user_id')
                 ->orderBy('reviews.created_at', 'DESC')
@@ -73,7 +73,8 @@ class Reviews extends ApiBase
         $judul   = trim((string) ($json['judul'] ?? ''));
         $isi     = trim((string) ($json['isi'] ?? ''));
 
-        $userId = $this->resolveReviewerId($json);
+        $userId           = $this->resolveReviewerId($json);
+        $penulisEksternal = $this->extractExternalAuthor($json);
 
         if ($hotelId <= 0 || ! (new HotelModel())->find($hotelId)) {
             return $this->json(['status' => 'error', 'message' => 'hotel_id tidak valid atau hotel tidak ditemukan.'], 422);
@@ -88,11 +89,12 @@ class Reviews extends ApiBase
         $db          = db_connect();
         $reviewModel = new ReviewModel();
         $insertData  = [
-            'hotel_id' => $hotelId,
-            'user_id'  => $userId,
-            'rating'   => $rating,
-            'judul'    => $judul !== '' ? $judul : null,
-            'isi'      => $isi,
+            'hotel_id'          => $hotelId,
+            'user_id'           => $userId,
+            'rating'            => $rating,
+            'judul'             => $judul !== '' ? $judul : null,
+            'isi'               => $isi,
+            'penulis_eksternal' => $penulisEksternal,
         ];
 
         $db->transBegin();
@@ -120,10 +122,14 @@ class Reviews extends ApiBase
             return $this->json(['status' => 'error', 'message' => 'Terjadi kesalahan pada server saat menyimpan ulasan.'], 500);
         }
 
+        $saved = $reviewModel->select("reviews.*, COALESCE(NULLIF(reviews.penulis_eksternal, ''), users.nama) AS penulis", false)
+            ->join('users', 'users.id = reviews.user_id')
+            ->find($reviewId);
+
         return $this->json([
             'status'  => 'ok',
             'message' => 'Ulasan berhasil ditambahkan.',
-            'data'    => self::format($reviewModel->find($reviewId)),
+            'data'    => self::format($saved),
         ], 201);
     }
 
@@ -260,19 +266,14 @@ class Reviews extends ApiBase
         ]);
     }
 
-    /** Menentukan pemilik ulasan: JWT user memakai id sendiri; API Key mitra memakai user_id/email valid atau akun khusus mitra (bukan akun pribadi id=2). */
+    /** Menentukan pemilik ulasan: JWT user memakai id sendiri; API Key mitra mencocokkan email (bila ada) atau memakai akun khusus mitra — tidak pernah mempercayai user_id angka mentah dari DB lain. */
     private function resolveReviewerId(array $json): int
     {
         if (($this->authActor['type'] ?? '') === 'user' && ! empty($this->authActor['id'])) {
             return (int) $this->authActor['id'];
         }
 
-        $um     = new UserModel();
-        $userId = (int) ($json['user_id'] ?? 0);
-        if ($userId > 0 && $um->find($userId)) {
-            return $userId;
-        }
-
+        $um    = new UserModel();
         $email = mb_strtolower(trim((string) ($json['email'] ?? '')));
         if ($email !== '') {
             $byEmail = $um->where('LOWER(email)', $email)->first();
@@ -296,6 +297,23 @@ class Reviews extends ApiBase
         ]);
 
         return (int) $newId;
+    }
+
+    /** Ambil nama pengulas eksternal (opsional) saat dikirim lewat API Key mitra agar nama asli pengulas tetap tampil. */
+    private function extractExternalAuthor(array $json): ?string
+    {
+        if (($this->authActor['type'] ?? '') !== 'partner') {
+            return null;
+        }
+
+        foreach (['penulis', 'nama_pengulas', 'reviewer', 'nama', 'username'] as $key) {
+            $val = trim((string) ($json[$key] ?? ''));
+            if ($val !== '' && ! is_numeric($val)) {
+                return mb_substr($val, 0, 100);
+            }
+        }
+
+        return null;
     }
 
     private function cekHakUbah(array $review, string $aksi): ?ResponseInterface

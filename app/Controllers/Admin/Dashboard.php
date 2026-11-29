@@ -67,7 +67,7 @@ class Dashboard extends AppBase
             ],
             'syncTerakhir'  => $db->table('kuliner')->selectMax('synced_at')->get()->getRowArray()['synced_at'] ?? null,
             'ulasanTerbaru' => $db->table('reviews r')
-                ->select('r.id, r.rating, r.judul, r.isi, r.created_at, u.nama AS penulis, h.nama AS hotel_nama, h.slug AS hotel_slug')
+                ->select("r.id, r.rating, r.judul, r.isi, r.created_at, COALESCE(NULLIF(r.penulis_eksternal, ''), u.nama) AS penulis, h.nama AS hotel_nama, h.slug AS hotel_slug", false)
                 ->join('users u', 'u.id = r.user_id')
                 ->join('hotels h', 'h.id = r.hotel_id')
                 ->orderBy('r.created_at', 'DESC')

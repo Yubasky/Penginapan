@@ -27,7 +27,7 @@ class Ulasan extends AppBase
         }
 
         $m = new ReviewModel();
-        $m->select('reviews.*, users.nama AS penulis, hotels.nama AS hotel_nama, hotels.slug AS hotel_slug')
+        $m->select("reviews.*, COALESCE(NULLIF(reviews.penulis_eksternal, ''), users.nama) AS penulis, hotels.nama AS hotel_nama, hotels.slug AS hotel_slug", false)
             ->join('users', 'users.id = reviews.user_id')->join('hotels', 'hotels.id = reviews.hotel_id');
 
         if ($dari !== '') {
