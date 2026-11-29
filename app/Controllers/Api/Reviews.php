@@ -4,6 +4,7 @@ namespace App\Controllers\Api;
 
 use App\Models\HotelModel;
 use App\Models\ReviewModel;
+use App\Models\UserModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Reviews extends ApiBase
@@ -72,15 +73,7 @@ class Reviews extends ApiBase
         $judul   = trim((string) ($json['judul'] ?? ''));
         $isi     = trim((string) ($json['isi'] ?? ''));
 
-        if (($this->authActor['type'] ?? '') === 'user' && ! empty($this->authActor['id'])) {
-            $userId = (int) $this->authActor['id'];
-        } else {
-            $userId  = (int) ($json['user_id'] ?? 2);
-            $userAda = db_connect()->table('users')->where('id', $userId)->countAllResults() > 0;
-            if (! $userAda) {
-                $userId = 2;
-            }
-        }
+        $userId = $this->resolveReviewerId($json);
 
         if ($hotelId <= 0 || ! (new HotelModel())->find($hotelId)) {
             return $this->json(['status' => 'error', 'message' => 'hotel_id tidak valid atau hotel tidak ditemukan.'], 422);
@@ -265,6 +258,44 @@ class Reviews extends ApiBase
             'status'  => 'ok',
             'message' => 'Ulasan berhasil dihapus.',
         ]);
+    }
+
+    /** Menentukan pemilik ulasan: JWT user memakai id sendiri; API Key mitra memakai user_id/email valid atau akun khusus mitra (bukan akun pribadi id=2). */
+    private function resolveReviewerId(array $json): int
+    {
+        if (($this->authActor['type'] ?? '') === 'user' && ! empty($this->authActor['id'])) {
+            return (int) $this->authActor['id'];
+        }
+
+        $um     = new UserModel();
+        $userId = (int) ($json['user_id'] ?? 0);
+        if ($userId > 0 && $um->find($userId)) {
+            return $userId;
+        }
+
+        $email = mb_strtolower(trim((string) ($json['email'] ?? '')));
+        if ($email !== '') {
+            $byEmail = $um->where('LOWER(email)', $email)->first();
+            if ($byEmail) {
+                return (int) $byEmail['id'];
+            }
+        }
+
+        $partnerName  = trim((string) ($this->authActor['nama'] ?? 'Mitra API')) ?: 'Mitra API';
+        $serviceEmail = 'mitra-' . substr(md5(mb_strtolower($partnerName)), 0, 12) . '@singgahmedan.local';
+        $existing     = $um->where('LOWER(email)', $serviceEmail)->first();
+        if ($existing) {
+            return (int) $existing['id'];
+        }
+
+        $newId = $um->insert([
+            'nama'          => mb_substr('Pengunjung (' . $partnerName . ')', 0, 100),
+            'email'         => $serviceEmail,
+            'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
+            'role'          => 'user',
+        ]);
+
+        return (int) $newId;
     }
 
     private function cekHakUbah(array $review, string $aksi): ?ResponseInterface
