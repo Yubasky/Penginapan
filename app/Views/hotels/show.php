@@ -244,25 +244,19 @@ $isFav  = in_array((int) $h['id'], favorit_ids(), true);
             <p class="muted small" style="margin-top:0;margin-bottom:1.2rem">Punya pertanyaan seputar fasilitas, jam operasional, atau aturan hotel? Tanyakan di sini dan pihak hotel atau sesama pengunjung dapat menjawab!</p>
 
             <!-- Form Ajukan Pertanyaan Baru -->
-            <form class="form" method="post" action="<?= site_url('penginapan/' . $h['id'] . '/tanya') ?>" style="background:#f8fafc;padding:1.2rem;border-radius:12px;border:1px solid #e2e8f0;margin-bottom:1.8rem">
+            <form id="form-tanya" class="form" method="post" action="<?= site_url('penginapan/' . $h['id'] . '/tanya') ?>" style="background:#f8fafc;padding:1.2rem;border-radius:12px;border:1px solid #e2e8f0;margin-bottom:1.8rem">
                 <?= token_field() ?>
+                <input type="hidden" name="submit_token" value="<?= esc(bin2hex(random_bytes(16))) ?>">
                 <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
                 <h3 style="margin-top:0;font-size:1.05rem;color:var(--teal)">Ajukan Pertanyaan Baru</h3>
                 <?php if (! $u): ?>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-bottom:.6rem">
-                        <label>Nama Anda <span style="color:#ef4444">*</span>
-                            <input type="text" name="nama" required maxlength="100" placeholder="Nama Anda" value="<?= old('nama') ?>">
-                        </label>
-                        <label>Email (opsional)
-                            <input type="email" name="email" maxlength="190" placeholder="nama@email.com" value="<?= old('email') ?>">
-                        </label>
-                    </div>
+                    <p class="muted small" style="margin:0 0 .6rem">Mengajukan pertanyaan sebagai <strong>Anonymous</strong> (Tamu).</p>
                 <?php endif; ?>
                 <label style="margin-bottom:.6rem">Pertanyaan Anda
                     <textarea name="pertanyaan" rows="2" minlength="5" maxlength="1000" required placeholder="Contoh: Apakah sarapan pagi tersedia menu halal? Jam berapa kolam renang buka?"><?= old('pertanyaan') ?></textarea>
                 </label>
                 <div>
-                    <button class="btn btn--sm" type="submit">Kirim Pertanyaan</button>
+                    <button id="btn-kirim-tanya" class="btn btn--sm" type="submit">Kirim Pertanyaan</button>
                 </div>
             </form>
 
@@ -618,6 +612,22 @@ function cekJarakKeHotel() {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
+    var formTanya = document.getElementById('form-tanya');
+    if (formTanya) {
+        formTanya.addEventListener('submit', function (e) {
+            if (formTanya.dataset.submitting === '1') {
+                e.preventDefault();
+                return;
+            }
+            formTanya.dataset.submitting = '1';
+            var btn = document.getElementById('btn-kirim-tanya');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Mengirim...';
+            }
+        });
+    }
+
     var cached = window.SinggahGPS.getCachedLocation();
     var panel  = document.getElementById('panel-lokasi');
     if (cached && panel) {

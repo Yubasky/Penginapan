@@ -8,7 +8,7 @@
 
 <div class="wrap" style="padding:2rem 0 4rem;display:flex;flex-direction:column;gap:2.2rem">
     <!-- Layer 1: Edit Data Profil -->
-    <div class="panel" style="max-width:760px">
+    <div class="panel" style="max-width:760px;width:100%;margin-inline:auto">
         <h2 style="margin-top:0">👤 Edit Data Profil</h2>
         <p class="muted small" style="margin-top:-.3rem;margin-bottom:1.2rem">Perbarui nama lengkap, email, atau ganti kata sandi akunmu.</p>
         
@@ -24,9 +24,14 @@
                     <input type="email" name="email" required value="<?= esc(old('email', $user['email'])) ?>">
                 </label>
             </div>
+            <div class="full">
+                <label>Password Terkini <span class="muted font-normal">(wajib diisi jika ingin mengganti password)</span>
+                    <input type="password" name="password_lama" placeholder="Masukkan password terkini" autocomplete="current-password">
+                </label>
+            </div>
             <div>
                 <label>Password Baru <span class="muted font-normal">(opsional)</span>
-                    <input type="password" name="password_baru" placeholder="Minimal 6 karakter" autocomplete="new-password">
+                    <input type="password" name="password_baru" placeholder="Min. 8 karakter, huruf &amp; angka" autocomplete="new-password">
                 </label>
             </div>
             <div>

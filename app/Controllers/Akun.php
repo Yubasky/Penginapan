@@ -54,6 +54,7 @@ class Akun extends AppBase
 
         $nama   = trim((string) $this->request->getPost('nama'));
         $email  = strtolower(trim((string) $this->request->getPost('email')));
+        $pwLama = (string) $this->request->getPost('password_lama');
         $pwBaru = (string) $this->request->getPost('password_baru');
         $pwKonf = (string) $this->request->getPost('password_konfirmasi');
 
@@ -77,8 +78,14 @@ class Akun extends AppBase
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
-        // Ganti password jika diisi (samakan aturan dengan registrasi: 8-72 karakter, huruf + angka)
-        if ($pwBaru !== '') {
+        // Ganti password jika diisi (wajib verifikasi password terkini terlebih dahulu)
+        if ($pwBaru !== '' || $pwKonf !== '') {
+            if ($pwLama === '') {
+                return redirect()->back()->withInput()->with('error', 'Password terkini wajib diisi untuk mengganti password baru.');
+            }
+            if (! password_verify($pwLama, (string) ($currentUser['password_hash'] ?? ''))) {
+                return redirect()->back()->withInput()->with('error', 'Password terkini tidak sesuai.');
+            }
             if (strlen($pwBaru) < 8 || strlen($pwBaru) > 72) {
                 return redirect()->back()->withInput()->with('error', 'Password baru harus 8–72 karakter.');
             }

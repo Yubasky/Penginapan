@@ -140,7 +140,7 @@ class Interaksi extends AppBase
         return redirect()->to(site_url('penginapan/' . $hotel['slug']) . '#ulasan')->with('ok', 'Ulasanmu berhasil dihapus.');
     }
 
-    /** Tanya seputar hotel (Q&A Publik — mendukung tamu maupun user login). */
+    /** Tanya seputar hotel (Q&A Publik — mendukung tamu sebagai Anonymous maupun user login). */
     public function tanya(int $id)
     {
         if ($r = $this->gerbangPost(false)) {
@@ -153,32 +153,56 @@ class Interaksi extends AppBase
             return redirect()->to($balik)->with('ok', 'Pertanyaanmu terkirim.');
         }
 
-        $u  = $this->user();
+        $submitToken = trim((string) $this->request->getPost('submit_token'));
+        if ($submitToken !== '' && session('last_tanya_token') === $submitToken) {
+            return redirect()->to($balik)->with('ok', 'Pertanyaanmu berhasil diajukan! Pengelola hotel atau pengunjung lain akan segera menjawab.');
+        }
+
         $ok = $this->validate([
             'pertanyaan' => 'required|min_length[5]|max_length[1000]',
-            'nama'       => $u ? 'permit_empty' : 'required|max_length[150]',
-            'email'      => $u ? 'permit_empty' : 'permit_empty|valid_email|max_length[191]',
         ], [
             'pertanyaan' => ['required' => 'Pertanyaan tidak boleh kosong.', 'min_length' => 'Pertanyaan minimal 5 karakter.'],
-            'nama'       => ['required' => 'Nama penanya wajib diisi.'],
-            'email'      => ['valid_email' => 'Format email tidak valid.', 'max_length' => 'Email maksimal 191 karakter.'],
         ]);
         if (! $ok) {
             return redirect()->to($balik)->withInput()->with('error', implode(' ', $this->validator->getErrors()));
         }
 
-        $nama  = $u ? $u['nama'] : mb_substr(trim((string) $this->request->getPost('nama')), 0, 150);
-        $email = $u ? $u['email'] : ($this->request->getPost('email') ? strtolower(trim((string) $this->request->getPost('email'))) : '');
+        $u     = $this->user();
+        $nama  = $u ? $u['nama'] : 'Anonymous';
+        $email = $u ? $u['email'] : '';
+        $pesan = trim((string) $this->request->getPost('pertanyaan'));
 
-        (new InquiryModel())->insert([
+        // Cegah duplikasi jika tombol kirim tidak sengaja tertekan 2x dalam waktu berdekatan
+        $inqModel = new InquiryModel();
+        $cutoff   = date('Y-m-d H:i:s', time() - 60);
+        $dupQuery = $inqModel->where('hotel_id', $id)
+            ->where('pesan', $pesan)
+            ->where('created_at >=', $cutoff);
+        if ($u) {
+            $dupQuery->where('user_id', (int) $u['id']);
+        } else {
+            $dupQuery->where('user_id', null)->where('nama', 'Anonymous');
+        }
+        if ($dupQuery->first()) {
+            if ($submitToken !== '') {
+                session()->set('last_tanya_token', $submitToken);
+            }
+            return redirect()->to($balik)->with('ok', 'Pertanyaanmu berhasil diajukan! Pengelola hotel atau pengunjung lain akan segera menjawab.');
+        }
+
+        $inqModel->insert([
             'hotel_id' => $id,
             'user_id'  => $u ? (int) $u['id'] : null,
             'nama'     => $nama,
             'email'    => $email,
-            'pesan'    => trim((string) $this->request->getPost('pertanyaan')),
+            'pesan'    => $pesan,
             'status'   => 'baru',
             'jawaban'  => json_encode([]),
         ]);
+
+        if ($submitToken !== '') {
+            session()->set('last_tanya_token', $submitToken);
+        }
 
         return redirect()->to($balik)->with('ok', 'Pertanyaanmu berhasil diajukan! Pengelola hotel atau pengunjung lain akan segera menjawab.');
     }
