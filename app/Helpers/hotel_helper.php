@@ -68,7 +68,11 @@ if (! function_exists('peta_url')) {
 if (! function_exists('peta_embed_url')) {
     function peta_embed_url(array $h): string
     {
-        return 'https://www.google.com/maps?q=' . rawurlencode($h['nama'] . ', ' . $h['alamat'] . ', Medan') . '&output=embed';
+        if (! empty($h['latitude']) && ! empty($h['longitude'])) {
+            return 'https://maps.google.com/maps?q=' . rawurlencode($h['latitude'] . ',' . $h['longitude']) . '&z=16&output=embed';
+        }
+
+        return 'https://maps.google.com/maps?q=' . rawurlencode($h['nama'] . ', ' . $h['alamat'] . ', Medan') . '&output=embed';
     }
 }
 

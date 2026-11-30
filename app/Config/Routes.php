@@ -56,6 +56,10 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
     $routes->get('ulasan', 'Ulasan::index');
     $routes->post('ulasan/(:num)/hapus', 'Ulasan::hapus/$1');
 
+    $routes->get('qna', 'Qna::index');
+    $routes->post('qna/(:num)/jawab', 'Qna::jawab/$1');
+    $routes->post('qna/(:num)/hapus', 'Qna::hapus/$1');
+
     $routes->get('pengguna', 'Pengguna::index');
     $routes->post('pengguna/(:num)/peran', 'Pengguna::peran/$1');
     $routes->post('pengguna/(:num)/hapus', 'Pengguna::hapus/$1');

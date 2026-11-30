@@ -13,7 +13,7 @@
 </head>
 <body class="adm">
 <?php
-$menu = ['admin' => 'Ringkasan', 'admin/hotel' => 'Hotel', 'admin/ulasan' => 'Ulasan', 'admin/pengguna' => 'Pengguna', 'admin/apikey' => 'Kunci API', 'admin/kuliner' => 'Integrasi kuliner'];
+$menu = ['admin' => 'Ringkasan', 'admin/hotel' => 'Hotel', 'admin/ulasan' => 'Ulasan', 'admin/qna' => 'QnA', 'admin/pengguna' => 'Pengguna', 'admin/apikey' => 'Kunci API', 'admin/kuliner' => 'Integrasi kuliner'];
 $now  = trim(service('uri')->getPath(), '/');
 ?>
 <aside class="adm__side">
