@@ -252,7 +252,7 @@ textarea:focus{outline:0;border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,1
 body.adm{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
 .adm__side{background:#0a2e2a;color:#b9d4d0;padding:1.4rem 1rem;display:flex;flex-direction:column;gap:1.2rem;position:sticky;top:0;height:100vh}
 .adm__side .brand{gap:.65rem;font-size:1.15rem;color:#fff;white-space:nowrap}
-.adm__side .brand__logo{height:40px;background:#faf6ee;padding:4px 7px;border-radius:10px}
+.adm__side .brand__logo{height:40px}
 .adm__side nav{display:flex;flex-direction:column;gap:.2rem}
 .adm__side nav a{padding:.6rem .8rem;border-radius:10px;font-weight:600;font-size:.93rem}
 .adm__side nav a:hover{background:rgba(255,255,255,.08);color:#fff}

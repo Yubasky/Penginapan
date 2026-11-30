@@ -66,13 +66,28 @@ if (! function_exists('peta_url')) {
 }
 
 if (! function_exists('peta_embed_url')) {
+    /**
+     * OpenStreetMap embed — gratis, tidak perlu API key, tidak diblokir browser/Ngrok.
+     */
     function peta_embed_url(array $h): string
     {
         if (! empty($h['latitude']) && ! empty($h['longitude'])) {
-            return 'https://maps.google.com/maps?q=' . rawurlencode($h['latitude'] . ',' . $h['longitude']) . '&z=16&output=embed';
+            $lat    = (float) $h['latitude'];
+            $lng    = (float) $h['longitude'];
+            $offset = 0.004;
+
+            return sprintf(
+                'https://www.openstreetmap.org/export/embed.html?bbox=%.6f,%.6f,%.6f,%.6f&layer=mapnik&marker=%.6f,%.6f',
+                $lng - $offset,
+                $lat - $offset,
+                $lng + $offset,
+                $lat + $offset,
+                $lat,
+                $lng
+            );
         }
 
-        return 'https://maps.google.com/maps?q=' . rawurlencode($h['nama'] . ', ' . $h['alamat'] . ', Medan') . '&output=embed';
+        return 'https://www.openstreetmap.org/search?query=' . rawurlencode($h['nama'] . ', ' . ($h['alamat'] ?? '') . ', Medan');
     }
 }
 
