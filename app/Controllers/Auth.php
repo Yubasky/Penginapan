@@ -100,12 +100,9 @@ class Auth extends AppBase
             if (! $this->tokenOk()) {
                 return redirect()->back()->with('error', 'Sesi form kedaluwarsa, coba lagi.');
             }
-            // Rapikan & seragamkan nomor HP ke format 08... sebelum validasi is_unique
-            $noHp = $this->normHp((string) $this->request->getPost('no_hp'));
             $data = [
                 'nama'          => trim((string) $this->request->getPost('nama')),
                 'email'         => strtolower(trim((string) $this->request->getPost('email'))),
-                'no_hp'         => $noHp,
                 'jenis_kelamin' => (string) $this->request->getPost('jenis_kelamin'),
                 'tanggal_lahir' => (string) $this->request->getPost('tanggal_lahir'),
                 'kota_asal'     => trim((string) $this->request->getPost('kota_asal')),
@@ -116,7 +113,6 @@ class Auth extends AppBase
             $ok = $this->validateData($data, [
                 'nama'          => 'required|min_length[2]|max_length[100]',
                 'email'         => 'required|valid_email|max_length[190]|is_unique[users.email]',
-                'no_hp'         => 'required|regex_match[/^(\+62|62|0)8[0-9]{8,12}$/]|is_unique[users.no_hp]',
                 'jenis_kelamin' => 'permit_empty|in_list[Laki-laki,Perempuan]',
                 'tanggal_lahir' => 'permit_empty|valid_date[Y-m-d]',
                 'kota_asal'     => 'permit_empty|max_length[100]',
@@ -124,16 +120,11 @@ class Auth extends AppBase
                 'password2'     => 'required|matches[password]',
                 'setuju'        => 'required',
             ], [
-                'email'     => ['is_unique' => 'Email itu sudah terdaftar. Silakan masuk.'],
-                'no_hp'     => [
-                    'required'    => 'Nomor HP wajib diisi.',
-                    'regex_match' => 'Nomor HP tidak valid. Contoh: 081234567890.',
-                    'is_unique'   => 'Nomor HP itu sudah terdaftar.',
-                ],
+                'email'         => ['is_unique' => 'Email itu sudah terdaftar. Silakan masuk.'],
                 'tanggal_lahir' => ['valid_date' => 'Tanggal lahir tidak valid.'],
-                'password'  => ['regex_match' => 'Password harus mengandung huruf dan angka.'],
-                'password2' => ['matches' => 'Ulangi password tidak sama.'],
-                'setuju'    => ['required' => 'Kamu harus menyetujui syarat & ketentuan.'],
+                'password'      => ['regex_match' => 'Password harus mengandung huruf dan angka.'],
+                'password2'     => ['matches' => 'Ulangi password tidak sama.'],
+                'setuju'        => ['required' => 'Kamu harus menyetujui syarat & ketentuan.'],
             ]);
             if (! $ok) {
                 return redirect()->back()->withInput()->with('error', implode(' ', $this->validator->getErrors()));
@@ -151,7 +142,6 @@ class Auth extends AppBase
                 $supa = new SupabaseAuth();
                 $res  = $supa->signUp($data['email'], $data['password'], [
                     'nama'          => $data['nama'],
-                    'no_hp'         => $data['no_hp'],
                     'jenis_kelamin' => $data['jenis_kelamin'] ?: null,
                     'tanggal_lahir' => $data['tanggal_lahir'] ?: null,
                     'kota_asal'     => $data['kota_asal'] ?: null,
@@ -167,7 +157,6 @@ class Auth extends AppBase
             $id = $m->insert([
                 'nama'          => $data['nama'],
                 'email'         => $data['email'],
-                'no_hp'         => $data['no_hp'],
                 'jenis_kelamin' => $data['jenis_kelamin'] ?: null,
                 'tanggal_lahir' => $data['tanggal_lahir'] ?: null,
                 'kota_asal'     => $data['kota_asal'] ?: null,
@@ -216,18 +205,21 @@ class Auth extends AppBase
                 return redirect()->back()->with('error', 'Terlalu banyak percobaan. Coba lagi dalam beberapa menit.');
             }
 
-            $email = strtolower(trim((string) $this->request->getPost('email')));
-            $noHp  = $this->normHp((string) $this->request->getPost('no_hp'));
+            $email        = strtolower(trim((string) $this->request->getPost('email')));
+            $tanggalLahir = trim((string) $this->request->getPost('tanggal_lahir'));
             $data  = [
-                'password'  => (string) $this->request->getPost('password'),
-                'password2' => (string) $this->request->getPost('password2'),
+                'tanggal_lahir' => $tanggalLahir,
+                'password'      => (string) $this->request->getPost('password'),
+                'password2'     => (string) $this->request->getPost('password2'),
             ];
             $ok = $this->validateData($data, [
-                'password'  => 'required|min_length[8]|max_length[72]|regex_match[/^(?=.*[A-Za-z])(?=.*\d).+$/]',
-                'password2' => 'required|matches[password]',
+                'tanggal_lahir' => 'required|valid_date[Y-m-d]',
+                'password'      => 'required|min_length[8]|max_length[72]|regex_match[/^(?=.*[A-Za-z])(?=.*\d).+$/]',
+                'password2'     => 'required|matches[password]',
             ], [
-                'password'  => ['regex_match' => 'Password harus mengandung huruf dan angka.'],
-                'password2' => ['matches' => 'Ulangi password tidak sama.'],
+                'tanggal_lahir' => ['required' => 'Tanggal lahir wajib diisi.', 'valid_date' => 'Format tanggal lahir tidak valid.'],
+                'password'      => ['regex_match' => 'Password harus mengandung huruf dan angka.'],
+                'password2'     => ['matches' => 'Ulangi password tidak sama.'],
             ]);
             if (! $ok) {
                 return redirect()->back()->withInput()->with('error', implode(' ', $this->validator->getErrors()));
@@ -236,13 +228,13 @@ class Auth extends AppBase
             $m = new UserModel();
             $u = $m->where('email', $email)->first();
             // Pesan sengaja dibuat sama untuk semua kegagalan agar tidak bisa dipakai menebak email yang terdaftar.
-            $gagal = 'Email atau nomor HP tidak cocok, atau akun ini tidak bisa direset lewat sini. Hubungi admin.';
+            $gagal = 'Email atau tanggal lahir tidak cocok, atau akun ini tidak bisa direset lewat sini. Hubungi admin.';
             if (
                 ! $u
                 || ($u['role'] ?? 'user') === 'admin'
-                || empty($u['no_hp'])
-                || $noHp === ''
-                || ! hash_equals($this->normHp((string) $u['no_hp']), $noHp)
+                || empty($u['tanggal_lahir'])
+                || $tanggalLahir === ''
+                || $u['tanggal_lahir'] !== $tanggalLahir
             ) {
                 return redirect()->back()->withInput()->with('error', $gagal);
             }

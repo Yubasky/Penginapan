@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= esc($title ?? 'Singgah Medan') ?></title>
     <meta name="description" content="Cari dan bandingkan 240 penginapan di Medan: alamat, rating, ulasan, dan info sarapan.">
+    <link rel="icon" type="image/png" href="<?= base_url('favicon.png') ?>">
+    <link rel="apple-touch-icon" href="<?= base_url('favicon.png') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -14,7 +16,7 @@
 <body>
 <header class="nav">
     <div class="wrap nav__in">
-        <a class="brand" href="<?= site_url('/') ?>"><span class="brand__mark">S</span>Singgah <em>Medan</em></a>
+        <a class="brand" href="<?= site_url('/') ?>"><img class="brand__logo" src="<?= base_url('assets/img/logo.png') ?>" alt="Singgah Medan">Singgah <em>Medan</em></a>
         
         <div style="display:flex;align-items:center;gap:1.2rem">
             <nav class="nav__links" id="menu">
@@ -246,7 +248,7 @@ window.addEventListener('click', function(e) {
 <footer class="foot">
     <div class="wrap foot__in">
         <div>
-            <a class="brand brand--light" href="<?= site_url('/') ?>"><span class="brand__mark">S</span>Singgah <em>Medan</em></a>
+            <a class="brand brand--light" href="<?= site_url('/') ?>"><img class="brand__logo" src="<?= base_url('assets/img/logo.png') ?>" alt="Singgah Medan">Singgah <em>Medan</em></a>
             <p>Panduan penginapan di Kota Medan, Sumatera Utara.</p>
         </div>
         <div>

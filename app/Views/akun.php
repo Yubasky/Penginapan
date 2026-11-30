@@ -10,18 +10,39 @@
     <!-- Layer 1: Edit Data Profil -->
     <div class="panel" style="max-width:760px;width:100%;margin-inline:auto">
         <h2 style="margin-top:0">👤 Edit Data Profil</h2>
-        <p class="muted small" style="margin-top:-.3rem;margin-bottom:1.2rem">Perbarui nama lengkap, email, atau ganti kata sandi akunmu.</p>
+        <p class="muted small" style="margin-top:-.3rem;margin-bottom:1.2rem">Perbarui nama lengkap, email, data diri, atau ganti kata sandi akunmu.</p>
         
         <form class="form form--grid" method="post" action="<?= site_url('akun/update') ?>">
             <?= token_field() ?>
             <div>
                 <label>Nama Lengkap
-                    <input type="text" name="nama" required value="<?= esc(old('nama', $user['nama'])) ?>">
+                    <input type="text" name="nama" required minlength="2" maxlength="100" value="<?= esc(old('nama', $user['nama'])) ?>">
                 </label>
             </div>
             <div>
                 <label>Alamat Email
-                    <input type="email" name="email" required value="<?= esc(old('email', $user['email'])) ?>">
+                    <input type="email" name="email" required maxlength="190" value="<?= esc(old('email', $user['email'])) ?>">
+                </label>
+            </div>
+            <div>
+                <label>Jenis Kelamin <span class="muted" style="font-weight:400">(opsional)</span>
+                    <?php $jkVal = old('jenis_kelamin', $user['jenis_kelamin'] ?? ''); ?>
+                    <select name="jenis_kelamin">
+                        <option value="">— Pilih —</option>
+                        <?php foreach (['Laki-laki', 'Perempuan'] as $jk): ?>
+                            <option value="<?= $jk ?>" <?= $jkVal === $jk ? 'selected' : '' ?>><?= $jk ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+            </div>
+            <div>
+                <label>Tanggal Lahir <span class="muted" style="font-weight:400">(opsional)</span>
+                    <input type="date" name="tanggal_lahir" max="<?= date('Y-m-d') ?>" value="<?= esc(old('tanggal_lahir', $user['tanggal_lahir'] ?? '')) ?>">
+                </label>
+            </div>
+            <div class="full">
+                <label>Kota Asal <span class="muted" style="font-weight:400">(opsional)</span>
+                    <input type="text" name="kota_asal" maxlength="100" placeholder="Contoh: Medan" value="<?= esc(old('kota_asal', $user['kota_asal'] ?? '')) ?>">
                 </label>
             </div>
             <div class="full">

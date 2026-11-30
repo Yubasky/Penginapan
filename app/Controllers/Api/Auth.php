@@ -77,10 +77,12 @@ class Auth extends ApiBase
         $json  = $this->request->getJSON(true);
         $input = is_array($json) ? $json : $this->request->getPost();
 
-        $nama     = trim((string) ($input['nama'] ?? ''));
-        $email    = strtolower(trim((string) ($input['email'] ?? '')));
-        $password = (string) ($input['password'] ?? '');
-        $noHp     = preg_replace('/[\s\-().]/', '', (string) ($input['no_hp'] ?? ''));
+        $nama         = trim((string) ($input['nama'] ?? ''));
+        $email        = strtolower(trim((string) ($input['email'] ?? '')));
+        $password     = (string) ($input['password'] ?? '');
+        $jenisKelamin = trim((string) ($input['jenis_kelamin'] ?? ''));
+        $tanggalLahir = trim((string) ($input['tanggal_lahir'] ?? ''));
+        $kotaAsal     = trim((string) ($input['kota_asal'] ?? ''));
 
         if (mb_strlen($nama) < 2) {
             return $this->json(['status' => 'error', 'message' => 'nama minimal 2 karakter.'], 422);
@@ -91,6 +93,9 @@ class Auth extends ApiBase
         if (mb_strlen($password) < 8) {
             return $this->json(['status' => 'error', 'message' => 'password minimal 8 karakter.'], 422);
         }
+        if ($jenisKelamin !== '' && ! in_array($jenisKelamin, ['Laki-laki', 'Perempuan'], true)) {
+            return $this->json(['status' => 'error', 'message' => 'jenis_kelamin harus Laki-laki atau Perempuan.'], 422);
+        }
 
         $um = new UserModel();
         if ($um->where('email', $email)->first()) {
@@ -100,7 +105,9 @@ class Auth extends ApiBase
         $id = $um->insert([
             'nama'          => $nama,
             'email'         => $email,
-            'no_hp'         => $noHp !== '' ? $noHp : null,
+            'jenis_kelamin' => $jenisKelamin !== '' ? $jenisKelamin : null,
+            'tanggal_lahir' => $tanggalLahir !== '' ? $tanggalLahir : null,
+            'kota_asal'     => $kotaAsal !== '' ? $kotaAsal : null,
             'password_hash' => password_hash($password, PASSWORD_DEFAULT),
             'role'          => 'user',
         ]);

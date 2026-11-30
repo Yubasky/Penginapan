@@ -21,6 +21,7 @@ img{max-width:100%}
 .brand{display:flex;align-items:center;gap:.6rem;font-family:'Fraunces',serif;font-weight:700;font-size:1.25rem}
 .brand em{font-style:normal;color:var(--teal)}
 .brand__mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--teal);color:var(--gold);font-size:1.1rem}
+.brand__logo{width:auto;height:72px;object-fit:contain;display:block}
 .brand--light em{color:var(--gold)}
 .nav__links{display:flex;gap:1.6rem;font-weight:600;font-size:.95rem}
 .nav__links a{padding:.3rem 0;border-bottom:2px solid transparent}
@@ -210,11 +211,16 @@ textarea:focus{outline:0;border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,1
 .btn--block+.btn--block{margin-top:.6rem}
 
 /* auth */
-.authbox{max-width:440px;padding:3rem 0 4rem;margin-inline:auto}
-.authbox--wide{max-width:520px}
+.authbox{max-width:440px;padding:3rem 0 4rem;margin-inline:auto;width:100%}
+.authbox--wide{max-width:600px}
 .auth-card{padding:2rem 2.2rem}
 .auth-card:hover{transform:none;box-shadow:var(--shadow)}
 .authbox h1{font-size:2.2rem;margin-top:0;text-align:center}
+@media(max-width:640px){
+  .auth-card{padding:1.5rem 1rem}
+  .authbox{padding:1.5rem 0 3rem}
+  .authbox h1{font-size:1.7rem}
+}
 
 /* peta & bar filter */
 .map{height:600px;border-radius:var(--r);border:1px solid var(--line);box-shadow:var(--shadow);z-index:0}

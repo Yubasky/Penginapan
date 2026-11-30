@@ -52,18 +52,40 @@ class Akun extends AppBase
             return redirect()->to(site_url('masuk'))->with('error', 'Akun tidak ditemukan.');
         }
 
-        $nama   = trim((string) $this->request->getPost('nama'));
-        $email  = strtolower(trim((string) $this->request->getPost('email')));
-        $pwLama = (string) $this->request->getPost('password_lama');
-        $pwBaru = (string) $this->request->getPost('password_baru');
-        $pwKonf = (string) $this->request->getPost('password_konfirmasi');
+        $nama         = trim((string) $this->request->getPost('nama'));
+        $email        = strtolower(trim((string) $this->request->getPost('email')));
+        $jenisKelamin = trim((string) $this->request->getPost('jenis_kelamin'));
+        $tanggalLahir = trim((string) $this->request->getPost('tanggal_lahir'));
+        $kotaAsal     = trim((string) $this->request->getPost('kota_asal'));
+        $pwLama       = (string) $this->request->getPost('password_lama');
+        $pwBaru       = (string) $this->request->getPost('password_baru');
+        $pwKonf       = (string) $this->request->getPost('password_konfirmasi');
 
-        if ($nama === '') {
-            return redirect()->back()->withInput()->with('error', 'Nama lengkap wajib diisi.');
+        if ($nama === '' || mb_strlen($nama) < 2 || mb_strlen($nama) > 100) {
+            return redirect()->back()->withInput()->with('error', 'Nama lengkap wajib diisi (2–100 karakter).');
         }
 
         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return redirect()->back()->withInput()->with('error', 'Format email tidak valid.');
+        }
+
+        if ($jenisKelamin !== '' && ! in_array($jenisKelamin, ['Laki-laki', 'Perempuan'], true)) {
+            return redirect()->back()->withInput()->with('error', 'Pilihan jenis kelamin tidak valid.');
+        }
+
+        if ($tanggalLahir !== '') {
+            $dt = \DateTimeImmutable::createFromFormat('Y-m-d', $tanggalLahir);
+            if (! $dt || $dt->format('Y-m-d') !== $tanggalLahir) {
+                return redirect()->back()->withInput()->with('error', 'Format tanggal lahir tidak valid.');
+            }
+            $today = new \DateTimeImmutable('today');
+            if ($dt > $today || $dt->diff($today)->y < 13) {
+                return redirect()->back()->withInput()->with('error', 'Tanggal lahir tidak valid (usia minimal 13 tahun).');
+            }
+        }
+
+        if (mb_strlen($kotaAsal) > 100) {
+            return redirect()->back()->withInput()->with('error', 'Kota asal maksimal 100 karakter.');
         }
 
         // Cek email apakah dipakai akun lain
@@ -73,9 +95,12 @@ class Akun extends AppBase
         }
 
         $updateData = [
-            'nama'       => $nama,
-            'email'      => $email,
-            'updated_at' => date('Y-m-d H:i:s'),
+            'nama'          => $nama,
+            'email'         => $email,
+            'jenis_kelamin' => $jenisKelamin !== '' ? $jenisKelamin : null,
+            'tanggal_lahir' => $tanggalLahir !== '' ? $tanggalLahir : null,
+            'kota_asal'     => $kotaAsal !== '' ? $kotaAsal : null,
+            'updated_at'    => date('Y-m-d H:i:s'),
         ];
 
         // Ganti password jika diisi (wajib verifikasi password terkini terlebih dahulu)

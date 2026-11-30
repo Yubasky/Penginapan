@@ -3,11 +3,13 @@
 <div class="wrap authbox">
     <div class="card auth-card">
         <h1>Lupa Sandi</h1>
-        <p class="muted" style="text-align:center">Masukkan email dan nomor HP yang kamu pakai saat mendaftar, lalu buat password baru.</p>
+        <p class="muted" style="text-align:center">Masukkan email dan tanggal lahir yang kamu pakai saat mendaftar, lalu buat password baru.</p>
         <form class="form" method="post" action="<?= site_url('lupa-sandi') ?>">
             <?= token_field() ?>
             <label>Email<input type="email" name="email" required autofocus maxlength="190" autocomplete="email" value="<?= esc(old('email')) ?>"></label>
-            <label>Nomor HP / WhatsApp<input type="tel" name="no_hp" required inputmode="tel" maxlength="20" placeholder="081234567890" autocomplete="tel" value="<?= esc(old('no_hp')) ?>"></label>
+            <label>Tanggal Lahir <span class="muted" style="font-weight:400">(yang didaftarkan)</span>
+                <input type="date" name="tanggal_lahir" required max="<?= date('Y-m-d') ?>" autocomplete="bday" value="<?= esc(old('tanggal_lahir')) ?>">
+            </label>
             <label>Password baru
                 <div style="position:relative; display:flex; align-items:center">
                     <input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="Min. 8 karakter, huruf &amp; angka" style="padding-right:40px; margin:0; width:100%">
