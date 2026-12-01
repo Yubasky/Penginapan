@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="<?= base_url('assets/leaflet/leaflet.css') ?>">
 <?= $this->endSection() ?>
 <?= $this->section('content') ?>
-<section class="pagehead"><div class="wrap">
+<section class="pagehead pagehead--peta"><div class="wrap">
     <p class="eyebrow eyebrow--gold">Peta Interaktif</p>
     <h1>Peta Penginapan &amp; Kuliner Medan</h1>
     <p><?= (int) $totalHotel ?> penginapan<?= $totalKuliner > 0 ? ' dan ' . (int) $totalKuliner . ' tempat kuliner' : '' ?> di Kota Medan. Aktifkan GPS untuk menemukan lokasi terdekat!</p>

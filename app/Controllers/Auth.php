@@ -116,13 +116,13 @@ class Auth extends AppBase
                 'jenis_kelamin' => 'permit_empty|in_list[Laki-laki,Perempuan]',
                 'tanggal_lahir' => 'permit_empty|valid_date[Y-m-d]',
                 'kota_asal'     => 'permit_empty|max_length[100]',
-                'password'      => 'required|min_length[8]|max_length[72]|regex_match[/^(?=.*[A-Za-z])(?=.*\d).+$/]',
+                'password'      => 'required|min_length[8]|max_length[72]|regex_match[/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/]',
                 'password2'     => 'required|matches[password]',
                 'setuju'        => 'required',
             ], [
                 'email'         => ['is_unique' => 'Email itu sudah terdaftar. Silakan masuk.'],
                 'tanggal_lahir' => ['valid_date' => 'Tanggal lahir tidak valid.'],
-                'password'      => ['regex_match' => 'Password harus mengandung huruf dan angka.'],
+                'password'      => ['regex_match' => 'Password harus mengandung huruf, angka, dan karakter spesial (mis. !@#$%).'],
                 'password2'     => ['matches' => 'Ulangi password tidak sama.'],
                 'setuju'        => ['required' => 'Kamu harus menyetujui syarat & ketentuan.'],
             ]);
