@@ -1,6 +1,6 @@
 # Singgah Medan — Web & REST API Penginapan Kota Medan
 
-Aplikasi web dan layanan REST API **Singgah Medan** dibangun menggunakan **CodeIgniter 4 (`^4.7`)**, **PHP `^8.2`**, dan **PostgreSQL (Supabase)** untuk menghubungkan aplikasi web penginapan, aplikasi mobile client, dan integrasi API mitra kuliner dalam satu database terpusat.
+Aplikasi web dan layanan REST API **Singgah Medan** dibangun menggunakan **CodeIgniter 4 (`^4.7`)**, **PHP `^8.2`**, dan **PostgreSQL (Supabase)** untuk menghubungkan **Aplikasi 1 (Web Singgah Medan)** dan **Aplikasi 2 (Mobile Flutter)** ke satu database server terpusat, sekaligus terintegrasi secara *read-only* dengan API kelompok kuliner Medan.
 
 ---
 
@@ -49,9 +49,9 @@ Jalankan skrip SQL di folder `data/` secara berurutan pada database PostgreSQL:
    - **View:** `v_hotel_ringkasan`, `v_statistik_kecamatan`
    - **Function / SP:** `fn_sinkron_rating_hotel`, `fn_hotel_terdekat`
    - **Trigger:** `trg_reviews_sinkron_rating` (`INSERT` / `UPDATE` / `DELETE` pada `reviews`)
-4. [`data/roles_and_privileges.sql`](data/roles_and_privileges.sql) — role database least-privilege (`app_penginapan` & `app_penginapan_readonly`)
+4. [`data/roles_and_privileges.sql`](data/roles_and_privileges.sql) — role database *least-privilege* (`app_penginapan` & `app_penginapan_readonly`)
 
-Lalu jalankan seluruh migrasi CodeIgniter 4:
+Lalu jalankan seluruh migrasi CodeIgniter 4 (9 migrasi termasuk `penulis_eksternal` pada `reviews` dan `ulasan_json` pada `kuliner`):
 ```bash
 php spark migrate
 ```
@@ -88,20 +88,20 @@ Masuk melalui `/masuk`, lalu buka panel admin di `/admin`.
 
 ## Fitur Aplikasi
 
-### Pengunjung Web
-- Beranda, pencarian & filter penginapan (`/penginapan`) berdasarkan kata kunci, kecamatan, sarapan, dan rating
-- Halaman detail penginapan (`/penginapan/{slug}`): peta lokasi, ulasan bintang, favorit, tanya-jawab hotel
-- Peta interaktif sebaran hotel di Kota Medan (`/peta`)
-- Halaman daftar & detail kuliner terintegrasi (`/kuliner`, `/kuliner/{id}`) beserta rekomendasi penginapan terdekat dan pencarian gabungan (`/cari`)
-- Manajemen akun & profil pengguna (`/masuk`, `/daftar`, `/lupa-sandi`, `/akun`)
+### Pengunjung Web (Responsif Desktop, Tablet & Mobile)
+- **Beranda (`/`):** pencarian cepat penginapan, statistik direktori, pilihan hotel unggulan, jelajah kecamatan, dan banner integrasi kuliner.
+- **Direktori & Detail Penginapan (`/penginapan`, `/penginapan/{slug}`):** pencarian, filter kecamatan/sarapan/rating, deteksi jarak terdekat berbasis GPS, peta interaktif **Leaflet**, foto fasilitas, favorit, ulasan bintang, dan tanya-jawab hotel.
+- **Peta Interaktif (`/peta`):** sebaran penginapan dan kuliner di Kota Medan lengkap dengan deteksi lokasi terdekat.
+- **Kuliner Terintegrasi (`/kuliner`, `/kuliner/{id}`, `/cari`):** daftar restoran, peta lokasi **Leaflet**, daftar menu, rekomendasi penginapan terdekat, serta tampilan ulasan pengunjung restoran (disinkronkan dari API Kelompok Kuliner dan disimpan cadangannya di `ulasan_json`).
+- **Akun & Autentikasi (`/masuk`, `/daftar`, `/lupa-sandi`, `/akun`):** form pendaftaran dilengkapi verifikasi password *real-time* (minimal 8 karakter, huruf, angka, karakter spesial, dan konfirmasi kecocokan password) serta notifikasi tanya-jawab di navbar.
 
 ### Panel Admin (`/admin`)
-- **Ringkasan Dashboard:** statistik hotel, koordinat, ulasan, pengguna, kunci API aktif, sinkronisasi kuliner, dan daftar **Ulasan terkini**
-- **Kelola Hotel (`/admin/hotel`):** tambah, ubah, hapus, impor CSV, dan cetak laporan rekap hotel (`/admin/laporan/hotel`)
-- **Kelola Ulasan (`/admin/ulasan`):** moderasi ulasan dengan filter rentang tanggal dan paginasi (20/50/semua)
-- **Kelola Pengguna (`/admin/pengguna`):** ubah peran (`user`/`admin`) dan hapus akun
-- **Kunci API (`/admin/apikey`):** buat, aktifkan/nonaktifkan, dan hapus kunci mitra (`sm_...`)
-- **Integrasi Kuliner (`/admin/kuliner`):** sinkronisasi data restoran dari server mitra kuliner
+- **Ringkasan Dashboard:** statistik hotel, koordinat, ulasan, pengguna, kunci API aktif, sinkronisasi kuliner, dan tabel **Ulasan terkini** (dengan sidebar *sticky* penuh).
+- **Kelola Hotel (`/admin/hotel`):** tambah, ubah, hapus, impor CSV, dan cetak laporan rekap hotel (`/admin/laporan/hotel`).
+- **Kelola Ulasan (`/admin/ulasan`):** moderasi ulasan dengan filter rentang tanggal (`dari`–`sampai`) dan paginasi (20 / 50 / semua).
+- **Kelola Pengguna (`/admin/pengguna`):** ubah peran (`user`/`admin`) dan hapus akun.
+- **Kunci API (`/admin/apikey`):** buat, aktifkan/nonaktifkan, dan hapus kunci mitra (`sm_...`, kunci hanya ditampilkan sekali dan disimpan sebagai hash SHA-256).
+- **Integrasi Kuliner (`/admin/kuliner`):** sinkronisasi data restoran dari server mitra kuliner.
 
 ---
 
@@ -110,22 +110,22 @@ Semua endpoint juga tersedia dengan prefiks `/api/*`. Detail body request & cont
 
 ### Autentikasi (JWT)
 - `POST /api/v1/auth/register` — registrasi pengguna baru
-- `POST /api/v1/auth/login` — login untuk mendapatkan token JWT
+- `POST /api/v1/auth/login` — login untuk mendapatkan token JWT (dipakai bersama oleh Web & Flutter)
 - `GET /api/v1/auth/me` — cek profil pengguna dari Bearer token
 
 ### Penginapan & Kecamatan
 - `GET /api/v1/hotels` — daftar hotel dengan filter & pagination (`q`, `kecamatan`, `sarapan`, `rating_min`, `sort`, `page`, `limit`)
 - `GET /api/v1/hotels/{id}` — detail hotel
-- `POST /api/v1/hotels` — tambah hotel *(khusus role `admin`)*
-- `PUT|PATCH /api/v1/hotels/{id}` — ubah hotel + optimistic locking `updated_at` *(khusus role `admin`)*
-- `DELETE /api/v1/hotels/{id}` — hapus hotel *(khusus role `admin`)*
+- `POST /api/v1/hotels` — tambah hotel *(khusus JWT role `admin`)*
+- `PUT|PATCH /api/v1/hotels/{id}` — ubah hotel + *optimistic locking* `updated_at` (`HTTP 409` bila konflik) *(khusus JWT role `admin`)*
+- `DELETE /api/v1/hotels/{id}` — hapus hotel *(khusus JWT role `admin`)*
 - `GET /api/v1/kecamatan` — daftar kecamatan
 
 ### Ulasan
-- `GET /api/v1/reviews` — daftar ulasan (opsional `?hotel_id=`)
-- `POST /api/v1/reviews` — tambah ulasan (Bearer JWT user atau `X-API-KEY` mitra dengan `penulis`/`email`)
-- `PUT|PATCH /api/v1/reviews/{id}` — ubah ulasan + optimistic locking `updated_at` *(JWT pemilik ulasan atau admin)*
-- `DELETE /api/v1/reviews/{id}` — hapus ulasan *(JWT pemilik ulasan atau admin)*
+- `GET /api/v1/reviews` — daftar ulasan (opsional `?hotel_id=`) — dapat diakses JWT maupun `X-API-KEY` mitra (*read-only*)
+- `POST /api/v1/reviews` — tambah ulasan *(khusus JWT role `user` / `admin`; `X-API-KEY` mitra ditolak `403`)*
+- `PUT|PATCH /api/v1/reviews/{id}` — ubah ulasan + *optimistic locking* `updated_at` *(khusus JWT pemilik ulasan atau `admin`)*
+- `DELETE /api/v1/reviews/{id}` — hapus ulasan *(khusus JWT pemilik ulasan atau `admin`)*
 
 ### Integrasi Kuliner & Ekspor
 - `GET /api/v1/kuliner` — daftar kuliner tersinkronisasi
@@ -136,6 +136,6 @@ Semua endpoint juga tersedia dengan prefiks `/api/*`. Detail body request & cont
 ---
 
 ## Keamanan & Konsistensi Data
-- **Autentikasi & Otorisasi:** JWT Bearer + kunci API mitra `sm_...` yang disimpan sebagai hash SHA-256 di tabel `api_keys`; pembatasan role (`admin`, `user`, `partner`) dan kepemilikan ulasan.
-- **Integritas & Konkurensi:** Transaksi ACID (`transBegin`/`transCommit`/`transRollback`), optimistic locking `updated_at` (`HTTP 409`), dan trigger sinkronisasi rating otomatis di database.
-- **Proteksi Aplikasi:** Query Builder / prepared statement terhadap SQL injection, rate limiter API per IP asli (`$proxyIPs`), token CSRF pada form web, cookie `Secure` otomatis saat diakses lewat HTTPS, dan header keamanan HTTP melalui `SecurityHeadersFilter`.
+- **Autentikasi & Otorisasi:** JWT Bearer untuk pengguna/admin (Web & Flutter) + kunci API mitra `sm_...` (hash SHA-256) dengan pembatasan akses *read-only* pada endpoint ulasan; perlindungan kepemilikan ulasan dan pencegahan tabrakan `user_id` lintas database.
+- **Integritas & Konkurensi:** Transaksi ACID (`transBegin`/`transCommit`/`transRollback`), *optimistic locking* `updated_at` (`HTTP 409`), dan trigger sinkronisasi rating otomatis di database.
+- **Proteksi Aplikasi:** Query Builder / *prepared statement* terhadap SQL injection, rate limiter API per IP asli (`$proxyIPs`), token CSRF pada form web, cookie `Secure` otomatis saat diakses lewat HTTPS/proxy, dan header keamanan HTTP melalui `SecurityHeadersFilter` (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `HSTS`).
