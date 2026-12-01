@@ -106,6 +106,13 @@ $apiRoutes = static function (RouteCollection $routes): void {
     $routes->post('kuliner/push', 'Kuliner::push');
     $routes->get('export/hotels', 'Export::hotels');
     $routes->get('export/ulasan', 'Export::ulasan');
+    // Dashboard & Manajemen Admin (JSON untuk Flutter)
+    $routes->get('admin/dashboard', 'AdminDashboard::index');
+    $routes->post('admin/pesan/(:num)/status', 'AdminDashboard::updatePesan/$1');
+    $routes->delete('admin/ulasan/(:num)', 'AdminDashboard::deleteUlasan/$1');
+    $routes->patch('admin/pengguna/(:num)/peran', 'AdminDashboard::togglePeran/$1');
+    $routes->delete('admin/pengguna/(:num)', 'AdminDashboard::deletePengguna/$1');
+    $routes->post('admin/kuliner/sinkron', 'AdminDashboard::sinkronKuliner');
 };
 
 $routes->group('api/v1', ['namespace' => 'App\Controllers\Api'], $apiRoutes);
