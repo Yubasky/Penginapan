@@ -12,8 +12,18 @@ class KulinerModel extends Model
     protected $allowedFields = [
         'sumber', 'sumber_id', 'nama', 'kategori', 'alamat', 'kecamatan',
         'rating', 'harga', 'foto', 'url', 'latitude', 'longitude',
+        'ulasan_json', 'ulasan_synced_at',
     ];
     protected $useTimestamps = false;
+
+    /** Simpan cache ulasan restoran dari API Kelompok Kuliner ke kolom lokal `ulasan_json`. */
+    public function simpanUlasan(int $kulinerId, array $ulasan): void
+    {
+        $this->update($kulinerId, [
+            'ulasan_json'      => json_encode(array_values($ulasan), JSON_UNESCAPED_UNICODE),
+            'ulasan_synced_at' => date('Y-m-d H:i:s'),
+        ]);
+    }
 
     /** Simpan/perbarui satu data kuliner (kunci: sumber + sumber_id). */
     public function upsert(array $r, string $sumber = 'kelompok-kuliner'): void

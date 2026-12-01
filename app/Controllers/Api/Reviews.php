@@ -60,12 +60,18 @@ class Reviews extends ApiBase
 
     /**
      * POST /api/v1/reviews
-     * Menerima ulasan baru dari aplikasi client.
+     * Menerima ulasan baru dari pengguna terautentikasi (JWT user/admin). API Key mitra hanya boleh membaca (GET).
      */
     public function create(): ResponseInterface
     {
         if ($r = $this->butuhKey()) {
             return $r;
+        }
+        if (($this->authActor['type'] ?? '') === 'partner') {
+            return $this->json([
+                'status'  => 'error',
+                'message' => 'Akses ditolak (403): API Key mitra hanya memiliki izin baca (GET) untuk data ulasan.',
+            ], 403);
         }
         $json    = $this->request->getJSON(true) ?: [];
         $hotelId = (int) ($json['hotel_id'] ?? 0);
@@ -139,7 +145,7 @@ class Reviews extends ApiBase
      */
     public function update(int $id): ResponseInterface
     {
-        if ($r = $this->butuhKey()) {
+        if ($r = $this->butuhRole(['user', 'admin'])) {
             return $r;
         }
         $m      = new ReviewModel();
@@ -224,7 +230,7 @@ class Reviews extends ApiBase
      */
     public function delete(int $id): ResponseInterface
     {
-        if ($r = $this->butuhKey()) {
+        if ($r = $this->butuhRole(['user', 'admin'])) {
             return $r;
         }
         $m      = new ReviewModel();

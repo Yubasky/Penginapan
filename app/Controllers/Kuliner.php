@@ -60,8 +60,24 @@ class Kuliner extends AppBase
             $path = (string) parse_url((string) $k['url'], PHP_URL_PATH);
             $slug = trim((string) basename($path));
         }
-        $liveDetail = $slug !== '' ? $klien->detail($slug) : null;
-        $ulasan     = ! empty($k['sumber_id']) ? $klien->ulasan((string) $k['sumber_id']) : [];
+        $liveDetail  = $slug !== '' ? $klien->detail($slug) : null;
+        $ulasan      = ! empty($k['sumber_id']) ? $klien->ulasan((string) $k['sumber_id']) : [];
+        $ulasanError = $klien->lastError();
+
+        if ($ulasan === [] && is_array($liveDetail['ulasan'] ?? null)) {
+            $ulasan      = KulinerClient::normalizeUlasanRows($liveDetail['ulasan']);
+            $ulasanError = '';
+        }
+
+        if ($ulasanError === '' && ! empty($k['sumber_id'])) {
+            $km->simpanUlasan((int) $k['id'], $ulasan);
+        } elseif ($ulasan === [] && ! empty($k['ulasan_json'])) {
+            $cachedUlasan = json_decode((string) $k['ulasan_json'], true);
+            if (is_array($cachedUlasan)) {
+                $ulasan      = KulinerClient::normalizeUlasanRows($cachedUlasan);
+                $ulasanError = '';
+            }
+        }
 
         // Cari penginapan terdekat dari titik GPS atau kecamatan tempat makan ini
         $hm     = new HotelModel();
@@ -76,11 +92,12 @@ class Kuliner extends AppBase
         }
 
         return view('kuliner/show', [
-            'title'      => $k['nama'] . ' — Kuliner Medan · Singgah Medan',
-            'k'          => $k,
-            'liveDetail' => $liveDetail,
-            'ulasan'     => $ulasan,
-            'hotels'     => $hotels,
+            'title'       => $k['nama'] . ' — Kuliner Medan · Singgah Medan',
+            'k'           => $k,
+            'liveDetail'  => $liveDetail,
+            'ulasan'      => $ulasan,
+            'ulasanError' => $ulasanError,
+            'hotels'      => $hotels,
         ]);
     }
 

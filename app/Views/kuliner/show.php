@@ -1,4 +1,7 @@
 <?= $this->extend('layout') ?>
+<?= $this->section('head') ?>
+<link rel="stylesheet" href="<?= base_url('assets/leaflet/leaflet.css') ?>">
+<?= $this->endSection() ?>
 <?= $this->section('content') ?>
 <?php
 $foto = $k['foto'] ?? '';
@@ -16,10 +19,6 @@ if ($gmapsUrl === '') {
         : $k['nama'] . ', ' . ($k['alamat'] ?? 'Medan');
     $gmapsUrl = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($qMap);
 }
-$embedQuery = ! empty($k['latitude']) && ! empty($k['longitude'])
-    ? $k['latitude'] . ',' . $k['longitude']
-    : $k['nama'] . ', ' . ($k['alamat'] ?? 'Medan');
-$embedUrl   = 'https://maps.google.com/maps?q=' . rawurlencode($embedQuery) . '&z=16&output=embed';
 ?>
 
 <section class="detail__hero <?= $foto !== '' ? 'detail__hero--has-cover' : '' ?>" style="--h: 158<?= $foto !== '' ? '; background-image: linear-gradient(to bottom, rgba(10,46,42,0.72), rgba(10,46,42,0.92)), url(\'' . esc($foto, 'attr') . '\'); background-size: cover; background-position: center;' : '' ?>">
@@ -45,8 +44,12 @@ $embedUrl   = 'https://maps.google.com/maps?q=' . rawurlencode($embedQuery) . '&
                 <p class="small muted" style="margin-top:-.4rem;margin-bottom:.8rem">
                     Koordinat GPS: <code><?= number_format((float) $k['latitude'], 6) ?>, <?= number_format((float) $k['longitude'], 6) ?></code>
                 </p>
+                <div id="kuliner-map" data-lat="<?= (float) $k['latitude'] ?>" data-lng="<?= (float) $k['longitude'] ?>" style="width:100%;height:280px;border-radius:14px;border:1px solid #e2e8f0;margin:0 0 1rem;background:#eee8d8;overflow:hidden;"></div>
+            <?php else: ?>
+                <div style="width:100%;height:120px;border-radius:14px;border:1px dashed #cbd5e1;background:#f8fafc;display:flex;align-items:center;justify-content:center;margin:0 0 1rem">
+                    <span class="muted small">Koordinat GPS belum tersedia untuk tempat kuliner ini.</span>
+                </div>
             <?php endif; ?>
-            <iframe class="gmap" title="Peta <?= esc($k['nama'], 'attr') ?>" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="<?= esc($embedUrl, 'attr') ?>"></iframe>
             <div class="actions" style="margin-top:.8rem;display:flex;flex-wrap:wrap;gap:.6rem">
                 <a class="btn" href="<?= esc($gmapsUrl, 'attr') ?>" target="_blank" rel="noopener">Buka di Google Maps</a>
                 <?php if (! empty($k['url'])): ?>
@@ -78,9 +81,9 @@ $embedUrl   = 'https://maps.google.com/maps?q=' . rawurlencode($embedQuery) . '&
             </section>
         <?php endif; ?>
 
-        <?php if (! empty($ulasan)): ?>
-            <section class="panel">
-                <h2 style="margin-top:0">⭐ Ulasan Pengunjung Restoran (<?= count($ulasan) ?>)</h2>
+        <section class="panel">
+            <h2 style="margin-top:0">⭐ Ulasan Pengunjung Restoran<?= ! empty($ulasan) ? ' (' . count($ulasan) . ')' : '' ?></h2>
+            <?php if (! empty($ulasan)): ?>
                 <div class="reviews">
                     <?php foreach ($ulasan as $u): ?>
                         <article class="rev">
@@ -97,8 +100,12 @@ $embedUrl   = 'https://maps.google.com/maps?q=' . rawurlencode($embedQuery) . '&
                         </article>
                     <?php endforeach; ?>
                 </div>
-            </section>
-        <?php endif; ?>
+            <?php elseif (! empty($ulasanError)): ?>
+                <p class="muted small" style="margin:0">Ulasan restoran belum dapat dimuat karena server Kelompok Kuliner sedang tidak aktif atau lambat merespons (<?= esc($ulasanError) ?>).</p>
+            <?php else: ?>
+                <p class="muted small" style="margin:0">Belum ada ulasan pengunjung untuk restoran ini di server Kelompok Kuliner.</p>
+            <?php endif; ?>
+        </section>
 
         <section class="panel">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
@@ -135,5 +142,51 @@ $embedUrl   = 'https://maps.google.com/maps?q=' . rawurlencode($embedQuery) . '&
         </div>
     </aside>
 </div>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script src="<?= base_url('assets/leaflet/leaflet.js') ?>"></script>
+<script>
+(function () {
+    var mapEl = document.getElementById('kuliner-map');
+    if (!mapEl) return;
+    var lat = parseFloat(mapEl.getAttribute('data-lat'));
+    var lng = parseFloat(mapEl.getAttribute('data-lng'));
+    if (!isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) return;
+
+    var kMap = L.map('kuliner-map', { zoomControl: true, scrollWheelZoom: false }).setView([lat, lng], 16);
+
+    var osmTile = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    });
+    var cartoTile = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap &copy; CARTO'
+    });
+
+    var errCount = 0;
+    osmTile.on('tileerror', function () {
+        errCount++;
+        if (errCount >= 3) { kMap.removeLayer(osmTile); cartoTile.addTo(kMap); }
+    });
+    osmTile.addTo(kMap);
+
+    var kulinerIcon = L.divIcon({
+        className: '',
+        html: '<div style="background:#b45309;color:#fff;width:36px;height:36px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.35);border:2px solid #fff"><span style="transform:rotate(45deg);font-size:17px;line-height:1">🍽️</span></div>',
+        iconSize: [36, 36],
+        iconAnchor: [18, 36],
+        popupAnchor: [0, -38]
+    });
+
+    L.marker([lat, lng], { icon: kulinerIcon })
+        .addTo(kMap)
+        .bindPopup('<strong><?= esc($k['nama'], 'js') ?></strong><br><small><?= esc($k['alamat'] ?? '', 'js') ?></small>')
+        .openPopup();
+
+    setTimeout(function () { kMap.invalidateSize(); }, 300);
+})();
+</script>
 <?= $this->endSection() ?>
 

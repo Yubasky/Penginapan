@@ -25,6 +25,7 @@ class SecurityHeadersFilter implements FilterInterface
             "font-src 'self' https://fonts.gstatic.com data:",
             "img-src 'self' https: data: blob:",
             "connect-src 'self' https:",
+            "frame-src 'self' https://maps.google.com https://www.google.com",
             "frame-ancestors 'self'",
             "base-uri 'self'",
             "form-action 'self'",

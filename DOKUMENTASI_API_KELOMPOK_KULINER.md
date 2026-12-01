@@ -75,9 +75,11 @@ Endpoint ini bersifat **publik** dan tidak memerlukan header otentikasi khusus.
 
 ---
 
-## ⭐ 2. CRUD Ulasan Hotel dari Situs Kuliner
+## ⭐ 2. Membaca Ulasan Hotel dari Situs Kuliner (Read-Only untuk Mitra)
 
-Pengunjung di situs web kuliner Anda dapat memberikan ulasan, membaca ulasan, atau membatalkan ulasan untuk hotel tertentu. Rating dan jumlah ulasan di server penginapan akan otomatis dihitung ulang secara realtime.
+Situs web kuliner dapat membaca daftar ulasan hotel secara realtime menggunakan `X-API-KEY`.
+
+> **Batasan Akses:** Untuk `X-API-KEY` mitra, endpoint ulasan bersifat **hanya baca (`GET`)**. Aksi tulis (`POST`, `PUT`/`PATCH`, `DELETE`) pada `/api/reviews` hanya diizinkan untuk pengguna/admin Singgah Medan yang login memakai Bearer JWT (`/api/v1/auth/login`) dan akan mengembalikan `HTTP 403` jika dipanggil dengan `X-API-KEY`.
 
 ### A. CREATE: Kirim Ulasan Baru dari Web Kuliner
 Saat pengunjung di situs kuliner Anda mengirimkan review ulasan untuk hotel:

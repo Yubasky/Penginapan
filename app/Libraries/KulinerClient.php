@@ -178,10 +178,12 @@ class KulinerClient
         if (is_array($hit)) {
             return $hit;
         }
-        $json = $this->get('restoran/' . rawurlencode($slug), [], 4);
+        $json = $this->get('restoran/' . rawurlencode($slug), [], 12);
         $data = is_array($json) ? ($json['data'] ?? $json) : null;
         if (! is_array($data) || empty($data['nama'])) {
-            cache()->save($key, [], 60);
+            if ($json !== null) {
+                cache()->save($key, [], 60);
+            }
 
             return null;
         }
@@ -201,11 +203,35 @@ class KulinerClient
         if (is_array($hit)) {
             return $hit;
         }
-        $json = $this->get('restoran/' . rawurlencode($restoranId) . '/ulasan', [], 4);
-        $rows = is_array($json) && is_array($json['data'] ?? null) ? $json['data'] : [];
-        cache()->save($key, $rows, $json === null ? 60 : 300);
+        $json = $this->get('restoran/' . rawurlencode($restoranId) . '/ulasan', [], 12);
+        if ($json === null) {
+            return [];
+        }
+        $raw  = is_array($json['data'] ?? null) ? $json['data'] : [];
+        $rows = self::normalizeUlasanRows($raw);
+        cache()->save($key, $rows, 300);
 
         return $rows;
+    }
+
+    /** Menyamakan format field ulasan dari API Kelompok Kuliner. */
+    public static function normalizeUlasanRows(array $raw): array
+    {
+        $out = [];
+        foreach ($raw as $u) {
+            if (! is_array($u)) {
+                continue;
+            }
+            $out[] = [
+                'id'       => $u['id'] ?? null,
+                'pengguna' => (string) ($u['pengguna'] ?? $u['nama_pengulas'] ?? $u['penulis'] ?? $u['nama'] ?? $u['user'] ?? 'Pengunjung'),
+                'rating'   => $u['rating'] ?? null,
+                'komentar' => (string) ($u['komentar'] ?? $u['isi'] ?? $u['ulasan'] ?? $u['review'] ?? ''),
+                'dibuat'   => (string) ($u['dibuat'] ?? $u['created_at'] ?? $u['tanggal'] ?? ''),
+            ];
+        }
+
+        return $out;
     }
 
     public function normalize(array $r): array
