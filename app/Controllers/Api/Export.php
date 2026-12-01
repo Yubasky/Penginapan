@@ -41,7 +41,7 @@ class Export extends ApiBase
             return $r;
         }
         $rows = db_connect()->table('reviews')
-            ->select('reviews.id, reviews.hotel_id, hotels.nama AS hotel, reviews.rating, reviews.judul, reviews.isi, reviews.created_at, users.nama AS penulis')
+            ->select("reviews.id, reviews.hotel_id, hotels.nama AS hotel, reviews.rating, reviews.judul, reviews.isi, reviews.created_at, COALESCE(NULLIF(reviews.penulis_eksternal, ''), users.nama) AS penulis", false)
             ->join('hotels', 'hotels.id = reviews.hotel_id')->join('users', 'users.id = reviews.user_id')
             ->orderBy('reviews.created_at', 'DESC')->get()->getResultArray();
 

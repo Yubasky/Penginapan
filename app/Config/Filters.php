@@ -114,7 +114,6 @@ class Filters extends BaseFilters
                 'favorit/*',
                 'penginapan/*/ulasan',
                 'penginapan/*/ulasan/hapus',
-                'penginapan/*/tanya',
                 'tanya/*/edit',
                 'tanya/*/hapus',
                 'tanya/*/jawab',
@@ -126,8 +125,6 @@ class Filters extends BaseFilters
             'before' => [
                 'admin/hotel',
                 'admin/hotel/*',
-                'admin/pesan',
-                'admin/pesan/*',
                 'admin/ulasan',
                 'admin/ulasan/*',
                 'admin/pengguna',

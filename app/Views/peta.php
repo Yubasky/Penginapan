@@ -1,9 +1,9 @@
 <?= $this->extend('layout') ?>
 <?= $this->section('head') ?>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="<?= base_url('assets/leaflet/leaflet.css') ?>">
 <?= $this->endSection() ?>
 <?= $this->section('content') ?>
-<section class="pagehead"><div class="wrap">
+<section class="pagehead pagehead--peta"><div class="wrap">
     <p class="eyebrow eyebrow--gold">Peta Interaktif</p>
     <h1>Peta Penginapan &amp; Kuliner Medan</h1>
     <p><?= (int) $totalHotel ?> penginapan<?= $totalKuliner > 0 ? ' dan ' . (int) $totalKuliner . ' tempat kuliner' : '' ?> di Kota Medan. Aktifkan GPS untuk menemukan lokasi terdekat!</p>
@@ -84,15 +84,35 @@
 
 <?= $this->section('scripts') ?>
 <?php if (! empty($titik)): ?>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="<?= base_url('assets/leaflet/leaflet.js') ?>"></script>
 <script>
 (function () {
-  var rawData = <?= json_encode($titik, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+  var rawData = <?= json_encode($titik, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '[]' ?>;
   var map = L.map('map').setView([3.5952, 98.6722], 12);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+
+  var osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; OpenStreetMap'
-  }).addTo(map);
+  });
+  var cartoLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap &copy; CARTO'
+  });
+
+  var tileErrCount = 0;
+  var switchedTile = false;
+  osmLayer.on('tileerror', function () {
+    tileErrCount++;
+    if (!switchedTile && tileErrCount >= 3) {
+      switchedTile = true;
+      map.removeLayer(osmLayer);
+      cartoLayer.addTo(map);
+    }
+  });
+  osmLayer.addTo(map);
+
+  setTimeout(function () { map.invalidateSize(); }, 250);
+  window.addEventListener('resize', function () { map.invalidateSize(); });
 
   // SVG Custom Icons
   var hotelIcon = L.divIcon({
@@ -217,10 +237,15 @@
   // Tambahkan titik ke Leaflet
   var pts = [];
   rawData.forEach(function (item) {
+    var lat = parseFloat(item.lat);
+    var lng = parseFloat(item.lng);
+    if (!isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) return;
+    item.lat = lat;
+    item.lng = lng;
     var icon = item.tipe === 'hotel' ? hotelIcon : kulinerIcon;
-    var marker = L.marker([item.lat, item.lng], { icon: icon }).addTo(map);
+    var marker = L.marker([lat, lng], { icon: icon }).addTo(map);
     marker.bindPopup(renderPopup(item, null));
-    pts.push([item.lat, item.lng]);
+    pts.push([lat, lng]);
     markersList.push({ item: item, marker: marker });
   });
 

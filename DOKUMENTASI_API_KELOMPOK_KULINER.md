@@ -75,9 +75,11 @@ Endpoint ini bersifat **publik** dan tidak memerlukan header otentikasi khusus.
 
 ---
 
-## ⭐ 2. CRUD Ulasan Hotel dari Situs Kuliner
+## ⭐ 2. Membaca Ulasan Hotel dari Situs Kuliner (Read-Only untuk Mitra)
 
-Pengunjung di situs web kuliner Anda dapat memberikan ulasan, membaca ulasan, atau membatalkan ulasan untuk hotel tertentu. Rating dan jumlah ulasan di server penginapan akan otomatis dihitung ulang secara realtime.
+Situs web kuliner dapat membaca daftar ulasan hotel secara realtime menggunakan `X-API-KEY`.
+
+> **Batasan Akses:** Untuk `X-API-KEY` mitra, endpoint ulasan bersifat **hanya baca (`GET`)**. Aksi tulis (`POST`, `PUT`/`PATCH`, `DELETE`) pada `/api/reviews` hanya diizinkan untuk pengguna/admin Singgah Medan yang login memakai Bearer JWT (`/api/v1/auth/login`) dan akan mengembalikan `HTTP 403` jika dipanggil dengan `X-API-KEY`.
 
 ### A. CREATE: Kirim Ulasan Baru dari Web Kuliner
 Saat pengunjung di situs kuliner Anda mengirimkan review ulasan untuk hotel:
@@ -86,14 +88,17 @@ Saat pengunjung di situs kuliner Anda mengirimkan review ulasan untuk hotel:
 * **URL:** `https://snooze-study-gravy.ngrok-free.dev/api/reviews`
 * **Headers:**
   ```http
+  X-API-KEY: <kunci_api_dari_admin_singgah_medan>
   Content-Type: application/json
   Accept: application/json
   ```
 * **Body JSON:**
+  > **Penting:** Jangan kirim `user_id` dari database Kuliner (karena nomor ID user antar sistem berbeda dan akan diabaikan). Kirimkan nama pengulas di field `penulis` (dan opsional `email` bila user juga terdaftar di Singgah Medan), atau gunakan `Authorization: Bearer <jwt_token>` hasil login `/api/v1/auth/login`.
   ```json
   {
     "hotel_id": 7,
-    "user_id": 2,
+    "penulis": "yubasky",
+    "email": "yubasky@contoh.com",
     "rating": 5,
     "judul": "Lokasi sangat strategis dekat kuliner!",
     "isi": "Hotel bersih dan sangat dekat dengan restoran kuliner khas Medan."
@@ -107,7 +112,8 @@ Saat pengunjung di situs kuliner Anda mengirimkan review ulasan untuk hotel:
     "data": {
       "id": 15,
       "hotel_id": 7,
-      "user_id": 2,
+      "user_id": 15,
+      "penulis": "yubasky",
       "rating": 5,
       "judul": "Lokasi sangat strategis dekat kuliner!",
       "isi": "Hotel bersih dan sangat dekat dengan restoran kuliner khas Medan.",
@@ -123,6 +129,7 @@ Untuk menampilkan ulasan-ulasan hotel tertentu di situs kuliner Anda:
 
 * **Method:** `GET`
 * **URL:** `https://snooze-study-gravy.ngrok-free.dev/api/reviews?hotel_id=7`
+* **Headers:** `X-API-KEY: <kunci_api_dari_admin_singgah_medan>`
 * **Response:**
   ```json
   {
@@ -133,8 +140,8 @@ Untuk menampilkan ulasan-ulasan hotel tertentu di situs kuliner Anda:
         "id": 15,
         "hotel_id": 7,
         "hotel": "The Reiz Suites, Artotel Curated",
-        "user_id": 2,
-        "penulis": "Bayu Prayoga",
+        "user_id": 15,
+        "penulis": "yubasky",
         "rating": 5,
         "judul": "Lokasi sangat strategis dekat kuliner!",
         "isi": "Hotel bersih dan sangat dekat dengan restoran kuliner khas Medan.",
@@ -147,10 +154,15 @@ Untuk menampilkan ulasan-ulasan hotel tertentu di situs kuliner Anda:
 ---
 
 ### C. DELETE: Menghapus Ulasan
-Bila ulasan ingin dihapus berdasarkan ID ulasan:
+> **Keamanan:** Penghapusan/edit ulasan **tidak diizinkan** hanya memakai `X-API-KEY` mitra (`403`). Wajib mengirim `Authorization: Bearer <jwt_token>` milik **pemilik ulasan itu sendiri** atau **akun admin** dari `/api/v1/auth/login`.
 
 * **Method:** `DELETE`
 * **URL:** `https://snooze-study-gravy.ngrok-free.dev/api/reviews/15`
+* **Headers:**
+  ```http
+  Authorization: Bearer <jwt_token_pemilik_atau_admin>
+  Accept: application/json
+  ```
 * **Response (HTTP 200 OK):**
   ```json
   {

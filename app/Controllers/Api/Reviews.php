@@ -4,6 +4,7 @@ namespace App\Controllers\Api;
 
 use App\Models\HotelModel;
 use App\Models\ReviewModel;
+use App\Models\UserModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Reviews extends ApiBase
@@ -15,7 +16,7 @@ class Reviews extends ApiBase
             'hotel_id'   => (int) $r['hotel_id'],
             'hotel'      => $r['hotel'] ?? null,
             'user_id'    => (int) $r['user_id'],
-            'penulis'    => $r['penulis'] ?? 'Pengunjung',
+            'penulis'    => $r['penulis'] ?? (! empty($r['penulis_eksternal']) ? (string) $r['penulis_eksternal'] : 'Pengunjung'),
             'rating'     => (int) $r['rating'],
             'judul'      => $r['judul'],
             'isi'        => $r['isi'],
@@ -37,13 +38,13 @@ class Reviews extends ApiBase
         $m       = new ReviewModel();
 
         if ($hotelId > 0) {
-            $rows = $m->select('reviews.id, reviews.hotel_id, reviews.user_id, reviews.rating, reviews.judul, reviews.isi, reviews.created_at, reviews.updated_at, users.nama AS penulis')
+            $rows = $m->select("reviews.id, reviews.hotel_id, reviews.user_id, reviews.rating, reviews.judul, reviews.isi, reviews.created_at, reviews.updated_at, COALESCE(NULLIF(reviews.penulis_eksternal, ''), users.nama) AS penulis", false)
                 ->join('users', 'users.id = reviews.user_id')
                 ->where('reviews.hotel_id', $hotelId)
                 ->orderBy('reviews.created_at', 'DESC')
                 ->findAll(50);
         } else {
-            $rows = $m->select('reviews.id, reviews.hotel_id, hotels.nama AS hotel, reviews.user_id, reviews.rating, reviews.judul, reviews.isi, reviews.created_at, reviews.updated_at, users.nama AS penulis')
+            $rows = $m->select("reviews.id, reviews.hotel_id, hotels.nama AS hotel, reviews.user_id, reviews.rating, reviews.judul, reviews.isi, reviews.created_at, reviews.updated_at, COALESCE(NULLIF(reviews.penulis_eksternal, ''), users.nama) AS penulis", false)
                 ->join('hotels', 'hotels.id = reviews.hotel_id')
                 ->join('users', 'users.id = reviews.user_id')
                 ->orderBy('reviews.created_at', 'DESC')
@@ -59,12 +60,18 @@ class Reviews extends ApiBase
 
     /**
      * POST /api/v1/reviews
-     * Menerima ulasan baru dari aplikasi client.
+     * Menerima ulasan baru dari pengguna terautentikasi (JWT user/admin). API Key mitra hanya boleh membaca (GET).
      */
     public function create(): ResponseInterface
     {
         if ($r = $this->butuhKey()) {
             return $r;
+        }
+        if (($this->authActor['type'] ?? '') === 'partner') {
+            return $this->json([
+                'status'  => 'error',
+                'message' => 'Akses ditolak (403): API Key mitra hanya memiliki izin baca (GET) untuk data ulasan.',
+            ], 403);
         }
         $json    = $this->request->getJSON(true) ?: [];
         $hotelId = (int) ($json['hotel_id'] ?? 0);
@@ -72,15 +79,8 @@ class Reviews extends ApiBase
         $judul   = trim((string) ($json['judul'] ?? ''));
         $isi     = trim((string) ($json['isi'] ?? ''));
 
-        if (($this->authActor['type'] ?? '') === 'user' && ! empty($this->authActor['id'])) {
-            $userId = (int) $this->authActor['id'];
-        } else {
-            $userId  = (int) ($json['user_id'] ?? 2);
-            $userAda = db_connect()->table('users')->where('id', $userId)->countAllResults() > 0;
-            if (! $userAda) {
-                $userId = 2;
-            }
-        }
+        $userId           = $this->resolveReviewerId($json);
+        $penulisEksternal = $this->extractExternalAuthor($json);
 
         if ($hotelId <= 0 || ! (new HotelModel())->find($hotelId)) {
             return $this->json(['status' => 'error', 'message' => 'hotel_id tidak valid atau hotel tidak ditemukan.'], 422);
@@ -95,11 +95,12 @@ class Reviews extends ApiBase
         $db          = db_connect();
         $reviewModel = new ReviewModel();
         $insertData  = [
-            'hotel_id' => $hotelId,
-            'user_id'  => $userId,
-            'rating'   => $rating,
-            'judul'    => $judul !== '' ? $judul : null,
-            'isi'      => $isi,
+            'hotel_id'          => $hotelId,
+            'user_id'           => $userId,
+            'rating'            => $rating,
+            'judul'             => $judul !== '' ? $judul : null,
+            'isi'               => $isi,
+            'penulis_eksternal' => $penulisEksternal,
         ];
 
         $db->transBegin();
@@ -127,20 +128,24 @@ class Reviews extends ApiBase
             return $this->json(['status' => 'error', 'message' => 'Terjadi kesalahan pada server saat menyimpan ulasan.'], 500);
         }
 
+        $saved = $reviewModel->select("reviews.*, COALESCE(NULLIF(reviews.penulis_eksternal, ''), users.nama) AS penulis", false)
+            ->join('users', 'users.id = reviews.user_id')
+            ->find($reviewId);
+
         return $this->json([
             'status'  => 'ok',
             'message' => 'Ulasan berhasil ditambahkan.',
-            'data'    => self::format($reviewModel->find($reviewId)),
+            'data'    => self::format($saved),
         ], 201);
     }
 
     /**
      * PUT/PATCH /api/v1/reviews/{id}
-     * Memperbarui ulasan (hanya pemilik ulasan, admin, atau mitra; mendukung optimistic locking updated_at).
+     * Memperbarui ulasan (hanya pemilik ulasan lewat JWT atau admin; API Key mitra tidak diizinkan).
      */
     public function update(int $id): ResponseInterface
     {
-        if ($r = $this->butuhKey()) {
+        if ($r = $this->butuhRole(['user', 'admin'])) {
             return $r;
         }
         $m      = new ReviewModel();
@@ -150,8 +155,8 @@ class Reviews extends ApiBase
             return $this->json(['status' => 'error', 'message' => 'Ulasan tidak ditemukan.'], 404);
         }
 
-        if ($this->tidakBolehUbahMilik($review)) {
-            return $this->json(['status' => 'error', 'message' => 'Akses ditolak (403): Anda tidak berhak mengubah ulasan pengguna lain.'], 403);
+        if ($r = $this->cekHakUbah($review, 'mengubah')) {
+            return $r;
         }
 
         $json = $this->request->getJSON(true) ?: [];
@@ -221,11 +226,11 @@ class Reviews extends ApiBase
 
     /**
      * DELETE /api/v1/reviews/{id}
-     * Menghapus ulasan berdasarkan ID ulasan.
+     * Menghapus ulasan berdasarkan ID ulasan (hanya pemilik ulasan lewat JWT atau admin; API Key mitra tidak diizinkan).
      */
     public function delete(int $id): ResponseInterface
     {
-        if ($r = $this->butuhKey()) {
+        if ($r = $this->butuhRole(['user', 'admin'])) {
             return $r;
         }
         $m      = new ReviewModel();
@@ -235,8 +240,8 @@ class Reviews extends ApiBase
             return $this->json(['status' => 'error', 'message' => 'Ulasan tidak ditemukan.'], 404);
         }
 
-        if ($this->tidakBolehUbahMilik($review)) {
-            return $this->json(['status' => 'error', 'message' => 'Akses ditolak (403): Anda tidak berhak menghapus ulasan pengguna lain.'], 403);
+        if ($r = $this->cekHakUbah($review, 'menghapus')) {
+            return $r;
         }
 
         $hotelId = (int) $review['hotel_id'];
@@ -267,14 +272,82 @@ class Reviews extends ApiBase
         ]);
     }
 
+    /** Menentukan pemilik ulasan: JWT user memakai id sendiri; API Key mitra mencocokkan email (bila ada) atau memakai akun khusus mitra — tidak pernah mempercayai user_id angka mentah dari DB lain. */
+    private function resolveReviewerId(array $json): int
+    {
+        if (($this->authActor['type'] ?? '') === 'user' && ! empty($this->authActor['id'])) {
+            return (int) $this->authActor['id'];
+        }
+
+        $um    = new UserModel();
+        $email = mb_strtolower(trim((string) ($json['email'] ?? '')));
+        if ($email !== '') {
+            $byEmail = $um->where('LOWER(email)', $email)->first();
+            if ($byEmail) {
+                return (int) $byEmail['id'];
+            }
+        }
+
+        $partnerName  = trim((string) ($this->authActor['nama'] ?? 'Mitra API')) ?: 'Mitra API';
+        $serviceEmail = 'mitra-' . substr(md5(mb_strtolower($partnerName)), 0, 12) . '@singgahmedan.local';
+        $existing     = $um->where('LOWER(email)', $serviceEmail)->first();
+        if ($existing) {
+            return (int) $existing['id'];
+        }
+
+        $newId = $um->insert([
+            'nama'          => mb_substr('Pengunjung (' . $partnerName . ')', 0, 100),
+            'email'         => $serviceEmail,
+            'password_hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
+            'role'          => 'user',
+        ]);
+
+        return (int) $newId;
+    }
+
+    /** Ambil nama pengulas eksternal (opsional) saat dikirim lewat API Key mitra agar nama asli pengulas tetap tampil. */
+    private function extractExternalAuthor(array $json): ?string
+    {
+        if (($this->authActor['type'] ?? '') !== 'partner') {
+            return null;
+        }
+
+        foreach (['penulis', 'nama_pengulas', 'reviewer', 'nama', 'username'] as $key) {
+            $val = trim((string) ($json[$key] ?? ''));
+            if ($val !== '' && ! is_numeric($val)) {
+                return mb_substr($val, 0, 100);
+            }
+        }
+
+        return null;
+    }
+
+    private function cekHakUbah(array $review, string $aksi): ?ResponseInterface
+    {
+        if (! $this->tidakBolehUbahMilik($review)) {
+            return null;
+        }
+
+        $msg = ($this->authActor['type'] ?? '') === 'partner'
+            ? "Akses ditolak (403): API Key mitra tidak berhak {$aksi} ulasan. Gunakan login JWT pemilik ulasan atau admin."
+            : "Akses ditolak (403): Anda tidak berhak {$aksi} ulasan pengguna lain.";
+
+        return $this->json(['status' => 'error', 'message' => $msg], 403);
+    }
+
     private function tidakBolehUbahMilik(array $review): bool
     {
         $type = $this->authActor['type'] ?? '';
         $role = $this->authActor['role'] ?? '';
-        if ($type === 'partner' || $role === 'admin') {
+
+        if ($type === 'user' && $role === 'admin') {
             return false;
         }
 
-        return (int) ($review['user_id'] ?? 0) !== (int) ($this->authActor['id'] ?? -1);
+        if ($type !== 'user' || empty($this->authActor['id'])) {
+            return true;
+        }
+
+        return (int) ($review['user_id'] ?? 0) !== (int) $this->authActor['id'];
     }
 }

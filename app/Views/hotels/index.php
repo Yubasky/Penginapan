@@ -1,7 +1,7 @@
 <?= $this->extend('layout') ?>
 <?= $this->section('content') ?>
 
-<section class="pagehead">
+<section class="pagehead pagehead--penginapan">
     <div class="wrap">
         <p class="eyebrow eyebrow--gold">Direktori</p>
         <h1>Penginapan di Medan</h1>

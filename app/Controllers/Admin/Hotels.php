@@ -134,6 +134,11 @@ class Hotels extends AppBase
         $data['foto_fasilitas'] = ! empty($facList) ? json_encode($facList) : null;
 
         if ($id) {
+            $userRev = db_connect()->table('reviews')->where('hotel_id', $id)->countAllResults();
+            if ($userRev === 0) {
+                $data['rating_awal']        = $data['rating'];
+                $data['jumlah_ulasan_awal'] = $data['jumlah_ulasan'] ?? 0;
+            }
             $m->update($id, $data);
             $msg = 'Hotel diperbarui.';
         } else {

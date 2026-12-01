@@ -2,7 +2,7 @@
 <?= $this->section('content') ?>
 <div class="wrap authbox" style="max-width:440px;margin:3rem auto">
     <div style="text-align:center;margin-bottom:1.8rem">
-        <span class="brand__mark" style="display:inline-block;margin-bottom:.6rem;font-size:1.8rem;width:48px;height:48px;line-height:48px">S</span>
+        <img src="<?= base_url('assets/img/logo.png') ?>" alt="Singgah Medan" style="width:56px;height:56px;object-fit:contain;display:inline-block;margin-bottom:.6rem">
         <h1 style="font-size:1.8rem;margin:0 0 .3rem">Masuk Panel Admin</h1>
         <p class="muted small">Akses khusus pengelola Singgah Medan</p>
     </div>

@@ -1,6 +1,6 @@
 <?= $this->extend('layout') ?>
 <?= $this->section('content') ?>
-<section class="pagehead"><div class="wrap">
+<section class="pagehead pagehead--kuliner"><div class="wrap">
     <p class="eyebrow eyebrow--gold">Dari kelompok kuliner</p>
     <h1>Kuliner di Medan</h1>
     <p><?= number_format($total, 0, ',', '.') ?> tempat makan<?= ! empty($f['lat']) && ! empty($f['lng']) ? ' (diurutkan berdasarkan jarak terdekat dari lokasi Anda)' : '' ?></p>

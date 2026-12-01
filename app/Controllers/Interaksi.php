@@ -140,10 +140,10 @@ class Interaksi extends AppBase
         return redirect()->to(site_url('penginapan/' . $hotel['slug']) . '#ulasan')->with('ok', 'Ulasanmu berhasil dihapus.');
     }
 
-    /** Tanya seputar hotel (Q&A Publik — wajib login). */
+    /** Tanya seputar hotel (Q&A Publik — mendukung tamu sebagai Anonymous maupun user login). */
     public function tanya(int $id)
     {
-        if ($r = $this->gerbangPost()) {
+        if ($r = $this->gerbangPost(false)) {
             return $r;
         }
         $hotel = $this->hotelAtau404($id);
@@ -153,27 +153,56 @@ class Interaksi extends AppBase
             return redirect()->to($balik)->with('ok', 'Pertanyaanmu terkirim.');
         }
 
-        $u  = $this->user();
+        $submitToken = trim((string) $this->request->getPost('submit_token'));
+        if ($submitToken !== '' && session('last_tanya_token') === $submitToken) {
+            return redirect()->to($balik)->with('ok', 'Pertanyaanmu berhasil diajukan! Pengelola hotel atau pengunjung lain akan segera menjawab.');
+        }
+
         $ok = $this->validate([
             'pertanyaan' => 'required|min_length[5]|max_length[1000]',
-            'email'      => 'permit_empty|valid_email|max_length[191]',
         ], [
             'pertanyaan' => ['required' => 'Pertanyaan tidak boleh kosong.', 'min_length' => 'Pertanyaan minimal 5 karakter.'],
-            'email'      => ['valid_email' => 'Format email tidak valid.', 'max_length' => 'Email maksimal 191 karakter.'],
         ]);
         if (! $ok) {
             return redirect()->to($balik)->withInput()->with('error', implode(' ', $this->validator->getErrors()));
         }
 
-        (new InquiryModel())->insert([
+        $u     = $this->user();
+        $nama  = $u ? $u['nama'] : 'Anonymous';
+        $email = $u ? $u['email'] : '';
+        $pesan = trim((string) $this->request->getPost('pertanyaan'));
+
+        // Cegah duplikasi jika tombol kirim tidak sengaja tertekan 2x dalam waktu berdekatan
+        $inqModel = new InquiryModel();
+        $cutoff   = date('Y-m-d H:i:s', time() - 60);
+        $dupQuery = $inqModel->where('hotel_id', $id)
+            ->where('pesan', $pesan)
+            ->where('created_at >=', $cutoff);
+        if ($u) {
+            $dupQuery->where('user_id', (int) $u['id']);
+        } else {
+            $dupQuery->where('user_id', null)->where('nama', 'Anonymous');
+        }
+        if ($dupQuery->first()) {
+            if ($submitToken !== '') {
+                session()->set('last_tanya_token', $submitToken);
+            }
+            return redirect()->to($balik)->with('ok', 'Pertanyaanmu berhasil diajukan! Pengelola hotel atau pengunjung lain akan segera menjawab.');
+        }
+
+        $inqModel->insert([
             'hotel_id' => $id,
-            'user_id'  => (int) $u['id'],
-            'nama'     => $u['nama'],
-            'email'    => $u['email'],
-            'pesan'    => trim((string) $this->request->getPost('pertanyaan')),
+            'user_id'  => $u ? (int) $u['id'] : null,
+            'nama'     => $nama,
+            'email'    => $email,
+            'pesan'    => $pesan,
             'status'   => 'baru',
             'jawaban'  => json_encode([]),
         ]);
+
+        if ($submitToken !== '') {
+            session()->set('last_tanya_token', $submitToken);
+        }
 
         return redirect()->to($balik)->with('ok', 'Pertanyaanmu berhasil diajukan! Pengelola hotel atau pengunjung lain akan segera menjawab.');
     }
@@ -369,16 +398,63 @@ class Interaksi extends AppBase
         }
 
         $teks = trim((string) $this->request->getPost('jawaban'));
-        $list[$foundIndex]['isi']        = $teks;
-        $list[$foundIndex]['updated_at'] = date('Y-m-d H:i:s');
+        $db   = db_connect();
+        $db->transBegin();
 
-        $updateData = ['jawaban' => json_encode(array_values($list))];
-        if ($isAdmin && ($isAnsAdmin || $targetAns['id'] === 'admin_legacy')) {
-            $updateData['balasan_admin'] = $teks;
-            $updateData['dibalas_at']    = date('Y-m-d H:i:s');
+        try {
+            $locked = $m->findForUpdate($inquiryId);
+            if (! $locked) {
+                $db->transRollback();
+
+                return redirect()->back()->with('error', 'Pertanyaan tidak ditemukan.');
+            }
+            $fresh = json_decode($locked['jawaban'] ?? '[]', true) ?: [];
+            $idx   = -1;
+            foreach ($fresh as $i => $ans) {
+                if (($ans['id'] ?? '') === $answerId) {
+                    $idx = $i;
+                    break;
+                }
+            }
+            if ($idx === -1 && $answerId === 'admin_legacy' && ! empty($locked['balasan_admin'])) {
+                $fresh[] = [
+                    'id'         => 'admin_legacy',
+                    'user_id'    => null,
+                    'nama'       => 'Pengelola Hotel / Admin',
+                    'role'       => 'admin',
+                    'isi'        => $locked['balasan_admin'],
+                    'created_at' => $locked['dibalas_at'] ?? $locked['updated_at'],
+                ];
+                $idx = count($fresh) - 1;
+            }
+            if ($idx === -1) {
+                $db->transRollback();
+
+                return redirect()->back()->with('error', 'Jawaban tidak ditemukan.');
+            }
+
+            $fresh[$idx]['isi']        = $teks;
+            $fresh[$idx]['updated_at'] = date('Y-m-d H:i:s');
+
+            $updateData = ['jawaban' => json_encode(array_values($fresh))];
+            if ($isAdmin && (($fresh[$idx]['role'] ?? '') === 'admin' || $answerId === 'admin_legacy')) {
+                $updateData['balasan_admin'] = $teks;
+                $updateData['dibalas_at']    = date('Y-m-d H:i:s');
+            }
+
+            $m->update($inquiryId, $updateData);
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+
+                return redirect()->back()->with('error', 'Gagal memperbarui jawaban.');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Interaksi::editJawaban gagal: {msg}', ['msg' => $e->getMessage()]);
+
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui jawaban.');
         }
-
-        $m->update($inquiryId, $updateData);
 
         return redirect()->back()->with('ok', 'Jawaban berhasil diperbarui.');
     }
@@ -389,52 +465,74 @@ class Interaksi extends AppBase
         if ($r = $this->gerbangPost()) {
             return $r;
         }
-        $m   = new InquiryModel();
-        $inq = $m->find($inquiryId);
-        if (! $inq) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
+        $m       = new InquiryModel();
         $u       = $this->user();
         $isAdmin = ($u['role'] ?? '') === 'admin';
-        $list    = json_decode($inq['jawaban'] ?? '[]', true) ?: [];
+        $db      = db_connect();
+        $db->transBegin();
 
-        $newList     = [];
-        $deleted     = false;
-        $wasAdminAns = false;
-
-        foreach ($list as $ans) {
-            if (($ans['id'] ?? '') === $answerId) {
-                $isAuthor   = $u && (int) ($ans['user_id'] ?? 0) === (int) $u['id'];
-                $isAnsAdmin = ($ans['role'] ?? '') === 'admin';
-                if (! $isAuthor && ! $isAdmin) {
-                    return redirect()->back()->with('error', 'Anda tidak memiliki hak akses untuk menghapus jawaban ini.');
-                }
-                $deleted = true;
-                if ($isAnsAdmin) {
-                    $wasAdminAns = true;
-                }
-            } else {
-                $newList[] = $ans;
+        try {
+            $locked = $m->findForUpdate($inquiryId);
+            if (! $locked) {
+                $db->transRollback();
+                throw PageNotFoundException::forPageNotFound();
             }
-        }
 
-        if ($answerId === 'admin_legacy' && $isAdmin) {
-            $deleted     = true;
-            $wasAdminAns = true;
-        }
+            $fresh       = json_decode($locked['jawaban'] ?? '[]', true) ?: [];
+            $newList     = [];
+            $deleted     = false;
+            $wasAdminAns = false;
 
-        if (! $deleted) {
-            return redirect()->back()->with('error', 'Jawaban tidak ditemukan.');
-        }
+            foreach ($fresh as $ans) {
+                if (($ans['id'] ?? '') === $answerId) {
+                    $isAuthor   = $u && (int) ($ans['user_id'] ?? 0) === (int) $u['id'];
+                    $isAnsAdmin = ($ans['role'] ?? '') === 'admin';
+                    if (! $isAuthor && ! $isAdmin) {
+                        $db->transRollback();
 
-        $updateData = ['jawaban' => json_encode(array_values($newList))];
-        if ($wasAdminAns) {
-            $updateData['balasan_admin'] = null;
-            $updateData['dibalas_at']    = null;
-        }
+                        return redirect()->back()->with('error', 'Anda tidak memiliki hak akses untuk menghapus jawaban ini.');
+                    }
+                    $deleted = true;
+                    if ($isAnsAdmin) {
+                        $wasAdminAns = true;
+                    }
+                } else {
+                    $newList[] = $ans;
+                }
+            }
 
-        $m->update($inquiryId, $updateData);
+            if ($answerId === 'admin_legacy' && $isAdmin) {
+                $deleted     = true;
+                $wasAdminAns = true;
+            }
+
+            if (! $deleted) {
+                $db->transRollback();
+
+                return redirect()->back()->with('error', 'Jawaban tidak ditemukan.');
+            }
+
+            $updateData = ['jawaban' => json_encode(array_values($newList))];
+            if ($wasAdminAns) {
+                $updateData['balasan_admin'] = null;
+                $updateData['dibalas_at']    = null;
+            }
+
+            $m->update($inquiryId, $updateData);
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+
+                return redirect()->back()->with('error', 'Gagal menghapus jawaban.');
+            }
+            $db->transCommit();
+        } catch (PageNotFoundException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Interaksi::hapusJawaban gagal: {msg}', ['msg' => $e->getMessage()]);
+
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat menghapus jawaban.');
+        }
 
         return redirect()->back()->with('ok', 'Jawaban berhasil dihapus.');
     }
