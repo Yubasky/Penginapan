@@ -117,3 +117,4 @@ $apiRoutes = static function (RouteCollection $routes): void {
 
 $routes->group('api/v1', ['namespace' => 'App\Controllers\Api'], $apiRoutes);
 $routes->group('api', ['namespace' => 'App\Controllers\Api'], $apiRoutes);
+$routes->delete('admin/pesan/(:num)', 'Api\AdminDashboard::deletePesan/$1');

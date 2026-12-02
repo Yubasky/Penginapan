@@ -203,4 +203,15 @@ class AdminDashboard extends ApiBase
             'message' => $hasil['pesan'],
         ], $hasil['ok'] ? 200 : 422);
     }
+    /** DELETE /api/v1/admin/pesan/{id} — Hapus pertanyaan QnA pada tabel inquiries. */
+    public function deletePesan(int $id): ResponseInterface
+    {
+        if ($r = $this->butuhRole(['admin'])) {
+            return $r;
+        }
+
+        db_connect()->table('inquiries')->where('id', $id)->delete();
+
+        return $this->json(['status' => 'ok', 'message' => 'Pertanyaan QnA berhasil dihapus.']);
+    }
 }
