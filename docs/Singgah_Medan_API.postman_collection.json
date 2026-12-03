@@ -6,14 +6,14 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "baseUrl", "value": "https://snooze-study-gravy.ngrok-free.dev/api/v1" },
     { "key": "adminEmail", "value": "admin@singgahmedan.com" },
     { "key": "adminPassword", "value": "ISI_PASSWORD_ADMIN_DISINI" },
     { "key": "adminToken", "value": "" },
     { "key": "userEmail", "value": "demo_postman@singgahmedan.com" },
-    { "key": "userPassword", "value": "DemoPass123" },
+    { "key": "userPassword", "value": "DemoPass123!" },
     { "key": "userToken", "value": "" },
-    { "key": "apiKey", "value": "sm_295874db28de98e2fe7fe062c3af9c264bed1b80" },
+    { "key": "apiKey", "value": "ISI_API_KEY_MITRA_DISINI" },
     { "key": "hotelId", "value": "7" },
     { "key": "createdHotelId", "value": "" },
     { "key": "reviewId", "value": "" },
@@ -497,6 +497,60 @@
           }
         },
         {
+          "name": "List Ulasan Hotel (Mitra Read-Only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 200', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-API-KEY", "value": "{{apiKey}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reviews?hotel_id={{hotelId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews"],
+              "query": [
+                { "key": "hotel_id", "value": "{{hotelId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Ulasan Hotel (Mitra Read-Only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 200', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-API-KEY", "value": "{{apiKey}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reviews?hotel_id={{hotelId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews"],
+              "query": [
+                { "key": "hotel_id", "value": "{{hotelId}}" }
+              ]
+            }
+          }
+        },
+        {
           "name": "Export Hotels JSON",
           "event": [
             {
@@ -575,6 +629,64 @@
               "raw": "{{baseUrl}}/hotels",
               "host": ["{{baseUrl}}"],
               "path": ["hotels"]
+            }
+          }
+        },
+        {
+          "name": "Uji 403 - Mitra X-API-KEY Coba Tambah Ulasan (Read-Only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Ditolak 403 Forbidden', function () { pm.response.to.have.status(403); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-API-KEY", "value": "{{apiKey}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"hotel_id\":7,\"rating\":5,\"judul\":\"Tes 403\",\"isi\":\"Mitra hanya boleh baca ulasan.\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews"]
+            }
+          }
+        },
+        {
+          "name": "Uji 403 - Mitra X-API-KEY Coba Tambah Ulasan (Read-Only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Ditolak 403 Forbidden', function () { pm.response.to.have.status(403); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-API-KEY", "value": "{{apiKey}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"hotel_id\":7,\"rating\":5,\"judul\":\"Tes 403\",\"isi\":\"Mitra hanya boleh baca ulasan.\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews"]
             }
           }
         },
