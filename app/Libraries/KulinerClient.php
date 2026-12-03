@@ -296,9 +296,10 @@ class KulinerClient
             'harga'     => $harga,
             'foto'      => $foto,
             'url'       => $url,
-            'latitude'  => ($lat !== null && is_numeric($lat)) ? (float) $lat : null,
-            'longitude' => ($lng !== null && is_numeric($lng)) ? (float) $lng : null,
-            'jarak'     => isset($r['jarak_km']) && is_numeric($r['jarak_km']) ? (float) $r['jarak_km'] : null,
+            'latitude'          => ($lat !== null && is_numeric($lat)) ? (float) $lat : null,
+            'longitude'         => ($lng !== null && is_numeric($lng)) ? (float) $lng : null,
+            'jarak'             => isset($r['jarak_km']) && is_numeric($r['jarak_km']) ? (float) $r['jarak_km'] : null,
+            'jumlah_ulasan_web' => (int) ($r['jumlah_ulasan_web'] ?? 0),
         ];
     }
 }

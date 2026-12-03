@@ -45,6 +45,18 @@ class KulinerSync
                 }
                 $model->upsert($r);
                 $total++;
+
+                if ((int) ($r['jumlah_ulasan_web'] ?? 0) > 0 && ! empty($r['id'])) {
+                    $sid   = (string) $r['id'];
+                    $local = $model->where('sumber', 'kelompok-kuliner')->where('sumber_id', $sid)->first();
+                    if ($local) {
+                        cache()->delete('kuliner_ulasan_' . md5($sid));
+                        $ulasan = $client->ulasan($sid);
+                        if ($ulasan !== []) {
+                            $model->simpanUlasan((int) $local['id'], $ulasan);
+                        }
+                    }
+                }
             }
             $perPage = $res['per_page'] ?? 50;
             if (count($rows) < $perPage || ($res['total_pages'] !== null && $p >= $res['total_pages'])) {
