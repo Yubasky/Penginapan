@@ -89,6 +89,7 @@ $apiRoutes = static function (RouteCollection $routes): void {
     // Penginapan (CRUD & Kecamatan)
     $routes->get('hotels', 'Hotels::index');
     $routes->get('hotels/(:num)', 'Hotels::show/$1');
+    $routes->get('hotels/(:num)/kuliner', 'Hotels::kulinerTerdekat/$1');
     $routes->post('hotels', 'Hotels::create');
     $routes->put('hotels/(:num)', 'Hotels::update/$1');
     $routes->patch('hotels/(:num)', 'Hotels::update/$1');
@@ -104,6 +105,7 @@ $apiRoutes = static function (RouteCollection $routes): void {
 
     // Integrasi Kuliner & Ekspor
     $routes->get('kuliner', 'Kuliner::index');
+    $routes->get('kuliner/(:segment)', 'Kuliner::show/$1');
     $routes->post('kuliner/push', 'Kuliner::push');
     $routes->get('export/hotels', 'Export::hotels');
     $routes->get('export/ulasan', 'Export::ulasan');

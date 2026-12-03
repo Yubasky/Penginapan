@@ -67,6 +67,72 @@ class Hotels extends ApiBase
         return $this->json(['status' => 'ok', 'data' => self::format($h)]);
     }
 
+    /** GET /api/v1/hotels/{id}/kuliner — rekomendasi kuliner terdekat dari hotel (integrasi API Kuliner). */
+    public function kulinerTerdekat(int $id): ResponseInterface
+    {
+        if ($r = $this->butuhKey()) {
+            return $r;
+        }
+        $hotel = (new HotelModel())->find($id);
+        if (! $hotel) {
+            return $this->json(['status' => 'error', 'message' => 'Hotel tidak ditemukan'], 404);
+        }
+
+        $kuliner = [];
+        $km      = new \App\Models\KulinerModel();
+        if (! empty($hotel['latitude']) && ! empty($hotel['longitude'])) {
+            $kuliner = $km->terdekatDari((float) $hotel['latitude'], (float) $hotel['longitude'], 6, $hotel['kecamatan'] ?? null);
+        } elseif (! empty($hotel['kecamatan'])) {
+            $kuliner = $km->where('kecamatan', $hotel['kecamatan'])
+                ->orderBy('rating DESC NULLS LAST', '', false)
+                ->findAll(6);
+        }
+
+        $klien = new \App\Libraries\KulinerClient();
+        if (empty($kuliner)) {
+            if (! empty($hotel['latitude']) && ! empty($hotel['longitude'])) {
+                $kuliner = $klien->nearby((float) $hotel['latitude'], (float) $hotel['longitude'], 6);
+            }
+            if (empty($kuliner) && ! empty($hotel['kecamatan'])) {
+                $kuliner = $klien->byKecamatan($hotel['kecamatan'], 6);
+            }
+        }
+
+        $formatted = array_map(static function ($k) use ($hotel) {
+            $jarak = isset($k['jarak']) ? (float) $k['jarak'] : (isset($k['jarak_km']) ? (float) $k['jarak_km'] : null);
+            if ($jarak === null && ! empty($hotel['latitude']) && ! empty($hotel['longitude']) && ! empty($k['latitude']) && ! empty($k['longitude'])) {
+                $jarak = hitung_jarak(
+                    (float) $hotel['latitude'],
+                    (float) $hotel['longitude'],
+                    (float) $k['latitude'],
+                    (float) $k['longitude']
+                );
+            }
+
+            return [
+                'id'        => $k['sumber_id'] ?? ($k['id'] ?? ''),
+                'local_id'  => isset($k['id']) && is_numeric($k['id']) ? (int) $k['id'] : null,
+                'nama'      => $k['nama'] ?? '',
+                'kategori'  => $k['kategori'] ?? 'Umum',
+                'alamat'    => $k['alamat'] ?? '-',
+                'kecamatan' => $k['kecamatan'] ?? '-',
+                'rating'    => isset($k['rating']) && $k['rating'] !== null ? (float) $k['rating'] : null,
+                'harga'     => $k['harga'] ?? null,
+                'foto'      => $k['foto'] ?? null,
+                'url'       => $k['url'] ?? null,
+                'synced_at' => $k['synced_at'] ?? null,
+                'latitude'  => isset($k['latitude']) && $k['latitude'] !== null ? (float) $k['latitude'] : null,
+                'longitude' => isset($k['longitude']) && $k['longitude'] !== null ? (float) $k['longitude'] : null,
+                'jarak_km'  => $jarak,
+            ];
+        }, $kuliner);
+
+        return $this->json([
+            'status' => 'ok',
+            'data'   => $formatted,
+        ]);
+    }
+
     /** POST /api/v1/hotels — khusus role admin. */
     public function create(): ResponseInterface
     {
