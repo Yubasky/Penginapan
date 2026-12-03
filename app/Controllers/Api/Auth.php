@@ -153,5 +153,61 @@ class Auth extends ApiBase
             'data'   => $this->authActor,
         ]);
     }
+
+    /**
+     * POST /api/v1/auth/lupa-sandi
+     * Reset password akun role 'user' menggunakan email + tanggal_lahir.
+     */
+    public function lupaSandi(): ResponseInterface
+    {
+        if ($r = $this->cekRateLimit(10)) {
+            return $r;
+        }
+
+        $json  = $this->request->getJSON(true);
+        $input = is_array($json) ? $json : $this->request->getPost();
+
+        $email        = strtolower(trim((string) ($input['email'] ?? '')));
+        $tanggalLahir = trim((string) ($input['tanggal_lahir'] ?? ''));
+        $password     = (string) ($input['password'] ?? '');
+        $password2    = (string) ($input['password2'] ?? $input['password_confirmation'] ?? '');
+
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->json(['status' => 'error', 'message' => 'Format email tidak valid.'], 422);
+        }
+        $dt = \DateTimeImmutable::createFromFormat('Y-m-d', $tanggalLahir);
+        if (! $dt || $dt->format('Y-m-d') !== $tanggalLahir) {
+            return $this->json(['status' => 'error', 'message' => 'Format tanggal lahir harus YYYY-MM-DD.'], 422);
+        }
+        if (strlen($password) < 8 || strlen($password) > 72 || ! preg_match('/^(?=.*[A-Za-z])(?=.*\d).+$/', $password)) {
+            return $this->json(['status' => 'error', 'message' => 'Password baru harus 8–72 karakter serta mengandung huruf dan angka.'], 422);
+        }
+        if ($password !== $password2) {
+            return $this->json(['status' => 'error', 'message' => 'Konfirmasi password baru tidak sama.'], 422);
+        }
+
+        $m = new UserModel();
+        $u = $m->where('email', $email)->first();
+        if (
+            ! $u
+            || ($u['role'] ?? 'user') === 'admin'
+            || empty($u['tanggal_lahir'])
+            || $u['tanggal_lahir'] !== $tanggalLahir
+        ) {
+            return $this->json([
+                'status'  => 'error',
+                'message' => 'Email atau tanggal lahir tidak cocok, atau akun ini tidak dapat direset lewat fitur ini.',
+            ], 422);
+        }
+
+        $m->update($u['id'], [
+            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+        ]);
+
+        return $this->json([
+            'status'  => 'ok',
+            'message' => 'Password berhasil diperbarui. Silakan login dengan password baru.',
+        ]);
+    }
 }
 

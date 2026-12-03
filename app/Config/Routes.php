@@ -83,6 +83,7 @@ $apiRoutes = static function (RouteCollection $routes): void {
     // Autentikasi terpadu (JWT)
     $routes->post('auth/login', 'Auth::login');
     $routes->post('auth/register', 'Auth::register');
+    $routes->post('auth/lupa-sandi', 'Auth::lupaSandi');
     $routes->get('auth/me', 'Auth::me');
 
     // Penginapan (CRUD & Kecamatan)
@@ -106,6 +107,20 @@ $apiRoutes = static function (RouteCollection $routes): void {
     $routes->post('kuliner/push', 'Kuliner::push');
     $routes->get('export/hotels', 'Export::hotels');
     $routes->get('export/ulasan', 'Export::ulasan');
+
+    // Dashboard & Interaksi Pengguna (JSON untuk Flutter /api/v1/akun/*)
+    $routes->get('akun/dashboard', 'Akun::dashboard');
+    $routes->put('akun/profile', 'Akun::updateProfile');
+    $routes->post('akun/profile', 'Akun::updateProfile');
+    $routes->post('favorit/(:num)', 'Akun::toggleFavorit/$1');
+    $routes->get('hotels/(:num)/tanya', 'Akun::listPertanyaanHotel/$1');
+    $routes->post('hotels/(:num)/tanya', 'Akun::createPertanyaan/$1');
+    $routes->put('tanya/(:num)', 'Akun::updatePertanyaan/$1');
+    $routes->delete('tanya/(:num)', 'Akun::deletePertanyaan/$1');
+    $routes->post('tanya/(:num)/jawab', 'Akun::jawabPertanyaan/$1');
+    $routes->get('notifikasi', 'Akun::notifikasi');
+    $routes->post('notifikasi/baca', 'Akun::bacaNotifikasi');
+
     // Dashboard & Manajemen Admin (JSON untuk Flutter)
     $routes->get('admin/dashboard', 'AdminDashboard::index');
     $routes->post('admin/pesan/(:num)/status', 'AdminDashboard::updatePesan/$1');
